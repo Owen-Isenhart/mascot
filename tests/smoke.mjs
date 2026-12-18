@@ -9,7 +9,7 @@ import { once } from 'node:events'
 const fixture = process.env.FIXTURE
 assert.ok(fixture, 'Set FIXTURE to a Y4M video containing a face')
 const origin = 'http://127.0.0.1:5173'
-const outsider = new WebSocket('ws://127.0.0.1:5173/camera', { origin: 'https://example.org' })
+const outsider = new WebSocket('ws://127.0.0.1:5173/camera/v2', { origin: 'https://example.org' })
 await assert.rejects(once(outsider, 'open'))
 const browser = await chromium.launch({
   executablePath: process.env.CHROME || '/usr/bin/chromium',
@@ -31,7 +31,7 @@ try {
   })
   p.on('pageerror', (e) => failures.push(String(e)))
   let packet
-  await p.routeWebSocket('**/camera', (ws) =>
+  await p.routeWebSocket('**/camera/v2', (ws) =>
     ws.onMessage((data) => {
       packet = data
       ws.send('ok')
@@ -54,6 +54,9 @@ try {
   await p.click('#align')
   await p.dragAndDrop('#leftPin', '#mouthPin')
   await p.click('#done')
+  await p.setInputFiles('#file', 'examples/Jade.glb')
+  await p.getByRole('heading', { name: 'Jade.glb' }).waitFor()
+  await shot('jade')
   await p.click('#models button:first-child')
   await p.click('#head')
   await p.click('#start')
@@ -117,6 +120,41 @@ try {
     'Output should contain a visible model',
   )
   await p.click('#output')
+  // Force actual detector loss without giving the renderer synthetic landmarks.
+  await p.evaluate(() => {
+    const proto = OffscreenCanvasRenderingContext2D.prototype
+    window.originalDraw = proto.drawImage
+    proto.drawImage = function () {
+      this.fillStyle = '#ff00ff'
+      this.fillRect(0, 0, 640, 360)
+    }
+  })
+  await p.waitForFunction(() => document.querySelector('#status').textContent === 'Holding pose')
+  for (const mode of ['float', 'head']) {
+    await p.click('#' + mode)
+    await p.waitForTimeout(1100)
+    const counts = await receiver.evaluate(() => {
+      const pixels = document
+        .querySelector('canvas')
+        .getContext('2d')
+        .getImageData(0, 0, 1280, 720).data
+      let leaked = 0,
+        orange = 0
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] > 245 && pixels[i + 1] < 10 && pixels[i + 2] > 245) leaked++
+        if (pixels[i] > 160 && pixels[i + 1] < 185 && pixels[i + 2] < 100 && pixels[i + 3] > 200)
+          orange++
+      }
+      return { leaked, orange }
+    })
+    assert.equal(counts.leaked, 0)
+    assert.ok(counts.orange > 5000, mode + ' lost the avatar')
+    await shot('lost-' + mode)
+  }
+  await p.evaluate(
+    () => (OffscreenCanvasRenderingContext2D.prototype.drawImage = window.originalDraw),
+  )
+  await p.waitForFunction(() => document.querySelector('#status').textContent === 'Tracking')
   await p.click('#showEyes')
   await p.click('#showMouth')
   await shot('plain')

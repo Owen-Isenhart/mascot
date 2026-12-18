@@ -14,7 +14,7 @@ if [[ ! -f "$stamp" || package-lock.json -nt "$stamp" || package.json -nt "$stam
   touch "$stamp"
 fi
 node scripts/assets.js
-if [[ ! -f dist/index.html || "$stamp" -nt dist/index.html || index.html -nt dist/index.html || scripts/assets.js -nt dist/index.html || -n "$(find src -newer dist/index.html -print -quit)" ]]; then
+if [[ ! -f dist/index.html || "$stamp" -nt dist/index.html || index.html -nt dist/index.html || scripts/assets.js -nt dist/index.html || -n "$(find src public/obs.html -newer dist/index.html -print -quit)" ]]; then
   npm run build
 fi
 if [[ ! -w "${MASCOT_DEVICE:-/dev/video10}" ]] || ! command -v ffmpeg >/dev/null; then

@@ -65,3 +65,11 @@ test('renderer only accepts scene buffers and imported image textures', () => {
   )
   assert.doesNotMatch(readFileSync('index.html', 'utf8'), /<video/)
 })
+
+test('camera access stays outside the OBS source and snapshots only use the stage', () => {
+  const obs = readFileSync('public/obs.html', 'utf8')
+  assert.doesNotMatch(obs, /getUserMedia|mediaDevices|<video/)
+  const ui = readFileSync('src/main.js', 'utf8')
+  assert.match(ui, /a.href = canvas.toDataURL\(\)/)
+  assert.doesNotMatch(ui, /capture\.canvas\.toDataURL|pending\.convertToBlob|view\.image\(pending/)
+})

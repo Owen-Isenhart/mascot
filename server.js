@@ -1,11 +1,25 @@
 import { relay } from './obs-relay.js'
-import { createServer, preview } from 'vite'
+import { build, createServer, preview } from 'vite'
 import { WebSocketServer } from 'ws'
 import { spawn } from 'node:child_process'
-import { readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 const port = 5173
-const config = { host: '127.0.0.1', port, strictPort: true, cors: false }
+const config = {
+  host: '127.0.0.1',
+  port,
+  strictPort: true,
+  cors: false,
+  headers: { 'Cache-Control': 'no-store' },
+}
 const dev = process.argv.includes('--dev')
+// An existing checkout may still contain the webcam-compositing build.
+if (
+  !dev &&
+  (!existsSync('dist/index.html') ||
+    !readFileSync('dist/index.html', 'utf8').includes('id="obsDialog"') ||
+    !existsSync('dist/obs.html'))
+)
+  await build()
 const app = dev ? await createServer({ server: config }) : await preview({ preview: config })
 const sockets = new WebSocketServer({
   noServer: true,
@@ -16,7 +30,8 @@ const connect = relay()
 let producer
 app.httpServer.on('upgrade', (req, socket, head) => {
   const obs = /^\/obs\/(watch|publish)\/([0-9a-f-]{36})$/.exec(req.url)
-  if (!obs && req.url != '/camera') return
+  if (req.url === '/camera') return socket.destroy()
+  if (!obs && req.url !== '/camera/v2') return
   if (req.headers.origin !== 'http://127.0.0.1:' + port || req.headers.host !== '127.0.0.1:' + port)
     return socket.destroy()
   sockets.handleUpgrade(req, socket, head, (ws) =>

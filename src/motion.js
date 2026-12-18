@@ -148,7 +148,10 @@ export function motion() {
                 Math.min(0.15, center.distanceTo(goal) * 3 + rotation.angleTo(target) * 0.34)),
           )
       center.lerp(goal, k)
-      rotation.slerp(target, !seen ? 1 : Math.min(k, 1 - Math.exp(-dt * 0.023)))
+      // Limit the re-entry speed when reacquiring a face from a rear view.
+      const distance = rotation.angleTo(target)
+      const speedLimit = (dt * 0.012) / Math.max(distance, 0.0001)
+      rotation.slerp(target, !seen ? 1 : Math.min(k, 1 - Math.exp(-dt * 0.023), speedLimit))
       const angles = new Euler().setFromQuaternion(target, 'YXZ')
       turn = angles.y
       tilt = angles.x

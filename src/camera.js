@@ -74,7 +74,7 @@ export function bridge(view, button, notify, obs) {
   const pixels = new Uint8Array(1280 * 720 * 4)
   function toggle() {
     if (socket) return socket.close()
-    const ws = (socket = new WebSocket('ws://' + location.host + '/camera'))
+    const ws = (socket = new WebSocket('ws://' + location.host + '/camera/v2'))
     ws.onopen = () => {
       button.classList.add('on')
       button.setAttribute('aria-pressed', 'true')
