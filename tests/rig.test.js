@@ -140,7 +140,7 @@ test('crossed arms in a cropped portrait cannot invent hips and legs', () => {
   }
   data.world[25].x = 1
   for (let time = 0; time < 1000; time += 33) rig.update({ ...data, time })
-  assert.equal(rig.ready, false)
+  assert.equal(rig.ready, true /* shoulder tracking remains available */)
   assert.equal(rig.offset.length(), 0)
   assert.ok(rig.arms[0].upperLeg.distanceTo(rig.arms[0].rest.upperLeg) < 1e-6)
 })
