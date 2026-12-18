@@ -297,8 +297,12 @@ $('neutral').onclick = () => {
 }
 $('calibrate').onclick = () => {
   if (!live) return notify('Start your camera first.')
-  view.calibrate()
-  notify('Neutral expression and position set.')
+  const calibrated = view.calibrate()
+  notify(
+    calibrated
+      ? 'Neutral expression and position set.'
+      : 'Position centered. Face the camera to calibrate your expression.',
+  )
 }
 $('fingers').onchange = () => {
   s.fingers = $('fingers').checked

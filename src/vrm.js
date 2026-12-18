@@ -1,6 +1,6 @@
 import { VRMLoaderPlugin } from '@pixiv/three-vrm'
 import { Vector3, Group, Quaternion, MathUtils } from 'three'
-import { sides, digits } from './skeleton.js'
+import { sides, digits, frame } from './skeleton.js'
 
 const vec = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 const clamp = (v) => MathUtils.clamp(v, 0, 1)
@@ -59,7 +59,20 @@ export async function humanoid(loader, bytes) {
         if (get(name)) fingers.push([name, axis(name, side + digit + joints[j + 1], vec(x)), f, j])
       }
     }
-    chains.push({ segments, fingers })
+    // Use both palm axes to preserve pronation. A wrist direction alone
+    // cannot distinguish the back of the hand from an open palm.
+    const hasPalm = ['IndexProximal', 'MiddleProximal', 'LittleProximal'].every((name) =>
+      get(side + name),
+    )
+    const palm = hasPalm
+      ? frame(
+          point(side + 'IndexProximal')
+            .sub(point(side + 'LittleProximal'))
+            .multiplyScalar(x),
+          point(side + 'Hand').sub(point(side + 'MiddleProximal')),
+        )?.invert()
+      : null
+    chains.push({ segments, fingers, palm })
   }
   const inverse = new Quaternion(),
     local = new Vector3()
@@ -150,9 +163,11 @@ export async function humanoid(loader, bytes) {
       orient(get('upperChest') ? 'upperChest' : get('chest') ? 'chest' : 'spine', rig.chest)
       orient('neck', rig.chest.clone().slerp(rotation, 0.32))
       orient('head', rotation)
-      chains.forEach(({ segments, fingers }, i) => {
+      chains.forEach(({ segments, fingers, palm }, i) => {
         const limb = rig.arms[i]
         for (const [name, rest, key] of segments) aim(name, rest, limb[key])
+        if (palm && rig.time - limb.handTime < 300)
+          orient(sides[i] + 'Hand', limb.palm.clone().multiply(palm))
         for (const [name, rest, f, j] of fingers) {
           if (rig.time - limb.handTime < 300) aim(name, rest, limb.fingers[f][j])
           else get(name).quaternion.identity()

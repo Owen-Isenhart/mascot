@@ -276,14 +276,16 @@ export function stage(canvas) {
     image,
     skeleton(data) {
       rig.update(data)
-      pose.profile(data)
+      if (rig.ready) pose.profile(data)
     },
     hands(data) {
       rig.hands(data)
     },
     calibrate() {
       rig.calibrate()
+      if (!pose.features) return false
       pose.blend.calibrate()
+      return true
     },
     get bodyTracked() {
       return rig.ready

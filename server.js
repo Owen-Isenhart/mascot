@@ -16,7 +16,7 @@ const dev = process.argv.includes('--dev')
 if (
   !dev &&
   (!existsSync('dist/index.html') ||
-    !readFileSync('dist/index.html', 'utf8').includes('id="obsDialog"') ||
+    !readFileSync('dist/index.html', 'utf8').includes('id="bodyOptions"') ||
     !existsSync('dist/obs.html'))
 )
   await build()

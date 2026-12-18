@@ -87,10 +87,60 @@ test('frowns, smiles, speech and one raised eyebrow remain independent', () => {
 })
 test('small faces receive bounded aspect-preserving detector crops', () => {
   const p = fixture().screen
+  for (const i of [0, 7, 8]) p[i].y = 0.14
   p[7].x = 0.48
   p[8].x = 0.52
   const r = faceRegion(p)
   assert.ok(r.size < 0.5 && r.x >= 0 && r.x + r.size <= 1)
   p[7].visibility = 0.2
   assert.equal(faceRegion(p), null)
+})
+test('vertical shoulder misclassification cannot tip the chest or pelvis over', () => {
+  const rig = skeleton(),
+    input = fixture()
+  for (const [id, y] of [
+    [11, -0.7],
+    [12, -0.3],
+    [23, -0.2],
+    [24, 0.1],
+  ]) {
+    input.world[id].x = 0.02
+    input.world[id].y = y
+    input.screen[id].x = 0.5
+    input.screen[id].y = 0.5 + y * 0.48
+  }
+  for (let time = 0; time < 1000; time += 33) rig.update({ ...input, time })
+  assert.ok(Math.abs(rig.chest.z) < 0.28)
+  assert.ok(Math.abs(rig.hips.z) < 0.28)
+})
+test('wrist matching works independently of result order and hand labels', () => {
+  const rig = skeleton(),
+    input = fixture()
+  rig.update({ ...input, time: 50 })
+  const hand = (id, direction) => ({
+    label: 'Right',
+    points: [input.screen[id]],
+    world: Array.from({ length: 21 }, (_, i) => ({
+      x: i ? Math.floor((i - 1) / 4) * 0.01 : 0,
+      y: i ? direction * (1 + ((i - 1) % 4)) * 0.015 : 0,
+      z: 0,
+    })),
+  })
+  rig.hands({ hands: [hand(16, 1), hand(15, -1)], time: 55 })
+  assert.ok(rig.arms[0].fingers[1][1].y > 0.95)
+  assert.ok(rig.arms[1].fingers[1][1].y < -0.95)
+})
+
+test('crossed arms in a cropped portrait cannot invent hips and legs', () => {
+  const rig = skeleton(),
+    data = fixture()
+  for (const id of [23, 24]) {
+    data.world[id].y = -0.47
+    data.screen[id].y = 0.28
+  }
+  data.world[25].x = 1
+  for (let time = 0; time < 1000; time += 33) rig.update({ ...data, time })
+  assert.equal(rig.ready, false)
+  assert.equal(rig.offset.length(), 0)
+  assert.ok(rig.arms[0].upperLeg.distanceTo(rig.arms[0].rest.upperLeg) < 1e-6)
 })

@@ -15,7 +15,7 @@ const visible = (p) =>
   p.y > -0.03 &&
   p.y < 1.03
 const unit = (x) => (x.lengthSq() > 1e-8 ? x.normalize() : null)
-function frame(right, up) {
+export function frame(right, up) {
   const z = unit(right.clone().cross(up))
   if (!z) return null
   const x = right.clone().normalize()
@@ -73,8 +73,33 @@ function aim(current, target, dt, slow = false) {
     )
     .normalize()
 }
+// Approximate a wrist target from the observed palm size when elbows are
+// occluded. The elbow pole points out and down. Clamping to the reach annulus
+// keeps both segment lengths fixed and avoids straight-arm singularities.
+export function solveArm(p, side) {
+  const span = Math.hypot(((p[5].x - p[17].x) * 16) / 9, p[5].y - p[17].y)
+  if (!Number.isFinite(span) || span < 0.025) return null
+  const scale = MathUtils.clamp(0.36 / span, 2.8, 12)
+  const goal = v((((p[0].x - 0.5) * 16) / 9) * scale - side * 1.09, (0.69 - p[0].y) * scale, 0.96)
+  // Give raised palms clearance in front of a large object head.
+  goal.z += 0.39 * MathUtils.smoothstep(goal.y, 0.22, 0.94)
+  const d = MathUtils.clamp(goal.length(), 0.3, 2.34)
+  const dir = goal.normalize()
+  const pole = v(side * 0.76, -1, -0.64)
+  pole.addScaledVector(dir, -pole.dot(dir))
+  if (!unit(pole)) return null
+  const along = (1.24 ** 2 - 1.13 ** 2 + d * d) / (2 * d)
+  const elbow = dir
+    .clone()
+    .multiplyScalar(along)
+    .addScaledVector(pole, Math.sqrt(Math.max(0, 1.24 ** 2 - along ** 2)))
+  return {
+    upperArm: elbow.clone().normalize(),
+    lowerArm: dir.multiplyScalar(d).sub(elbow).normalize(),
+  }
+}
 // Camera-space bone directions use fixed avatar lengths, never the noisy measured lengths.
-// Only the body detector can update pelvis, chest or limbs.
+// Only body landmarks update the pelvis and chest. Hands can backfill missing elbows.
 export function skeleton() {
   const chest = new Quaternion(),
     hips = new Quaternion(),
@@ -92,8 +117,18 @@ export function skeleton() {
     const ok = (...ids) =>
       ids.every((i) => visible(p?.[i]) && w?.[i] && Number.isFinite(w[i].x + w[i].y + w[i].z))
     const between = (a, b) => sample(w[b]).sub(sample(w[a]))
-    const shoulders = ok(11, 12),
-      pelvis = ok(23, 24)
+    // Confidence alone is unreliable for crossed arms and tight crops. A
+    // collapsed, inverted or nearly horizontal spine cannot anchor this upright rig.
+    const torsoOK = ok(11, 12, 23, 24)
+    const spine = torsoOK ? between(23, 11).add(between(24, 12)).multiplyScalar(0.5) : null
+    const plausible =
+      !spine ||
+      (spine.y > 0.16 &&
+        spine.y > spine.length() * 0.54 &&
+        p[23].y + p[24].y > p[11].y + p[12].y + 0.085)
+    const stableAxis = (axis) => Math.abs(axis.y) < 0.72 * axis.length()
+    const shoulders = ok(11, 12) && plausible && stableAxis(between(12, 11)),
+      pelvis = shoulders && torsoOK && stableAxis(between(24, 23))
     if (shoulders) {
       lastGood = time
       const up = pelvis ? between(23, 11).add(between(24, 12)) : vertical
@@ -113,7 +148,7 @@ export function skeleton() {
     }
     for (let i = 0; i < 2; i++) {
       const a = arms[i]
-      a.wrist = ok(15 + i) ? p[15 + i] : null
+      a.wrist = shoulders && ok(15 + i) ? p[15 + i] : null
       for (const [key, l, r] of [
         ['upperArm', 11, 13],
         ['lowerArm', 13, 15],
@@ -122,11 +157,15 @@ export function skeleton() {
         ['foot', 29, 31],
         ['hand', 15, 19],
       ]) {
-        const target = ok(l + i, r + i) ? unit(between(l + i, r + i)) : null
+        const target =
+          (l >= 23 ? pelvis : shoulders) && ok(l + i, r + i) ? unit(between(l + i, r + i)) : null
         if (target) {
           aim(a[key], target, dt)
           a.last[key] = time
-        } else if (time - (a.last[key] ?? 0) > 330) {
+        } else if (
+          time - (a.last[key] ?? 0) > 330 &&
+          (!key.endsWith('Arm') || time - a.handTime > 300)
+        ) {
           aim(a[key], key === 'hand' ? a.lowerArm : a.rest[key], dt, true)
         }
       }
@@ -157,6 +196,13 @@ export function skeleton() {
       taken.add(hand)
       const a = arms[i],
         p = hand.world.map(sample)
+      if (hand.points.length === 21 && time - (a.last.lowerArm ?? -Infinity) > 200) {
+        const ik = solveArm(hand.points, i ? -1 : 1)
+        if (ik) {
+          aim(a.upperArm, ik.upperArm, dt)
+          aim(a.lowerArm, ik.lowerArm, dt)
+        }
+      }
       const palm = frame(
         p[5]
           .clone()

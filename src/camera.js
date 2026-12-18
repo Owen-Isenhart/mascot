@@ -1,7 +1,7 @@
 import { faceRegion } from './region.js'
 import Worker from './vision.worker?worker'
 // Each detector owns one frame at a time. Skipping work beats accumulating latency.
-const rates = { face: 0, mask: 105, pose: 32, hands: 48 }
+const rates = { face: 0, mask: 200, pose: 32, hands: 48 }
 export function tracker(view, notify, onFrame) {
   const workers = new Map()
   let crop = null,
@@ -49,11 +49,14 @@ export function tracker(view, notify, onFrame) {
           return
         }
         if (kind === 'pose') {
-          crop = faceRegion(data.screen)
-          poseTime = data.time
           view.skeleton(data)
+          crop = view.bodyTracked ? faceRegion(data.screen) : null
+          poseTime = data.time
         }
-        if (kind === 'hands') view.hands(data)
+        if (kind === 'hands') {
+          w.count = data.hands.length
+          view.hands(data)
+        }
         onFrame()
       }
       w.postMessage({ init: kind, gpu: !view.software })
@@ -121,7 +124,13 @@ export function tracker(view, notify, onFrame) {
       Array.from(
         workers,
         ([k, w]) =>
-          k + ' ' + (w.failed ? 'unavailable' : w.latency ? Math.round(w.latency) + ' ms' : '…'),
+          k +
+          ' ' +
+          (w.failed
+            ? 'unavailable'
+            : w.latency
+              ? Math.round(w.latency) + ' ms' + (k === 'hands' ? ' (' + w.count + ' found)' : '')
+              : '…'),
       ).join(' · '),
   }
 }
