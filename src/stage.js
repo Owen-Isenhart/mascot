@@ -18,17 +18,18 @@ export function stage(canvas,video){
  const surface=new T.WebGLRenderTarget(W,H,{samples:4,depthTexture:new T.DepthTexture(W,H),minFilter:T.LinearFilter})
  // Store display-referred shading for compositing with camera samples.
  const output=new T.WebGLRenderTarget(W,H,{depthBuffer:false})
- const feed=new T.VideoTexture(video)
+ const feed=new T.CanvasTexture(video)
+ feed.generateMipmaps=false;feed.minFilter=T.LinearFilter
  const labels=new T.DataTexture(new Uint8Array(256*256*4),256,256)
  labels.magFilter=labels.minFilter=T.LinearFilter
  const u={}
- for(const [k,v] of Object.entries({surface:surface.texture,depthMap:surface.depthTexture,feed,labels,picture:null,clean:null,fit:new T.Vector3(.5,.52,.29),toLocal:new T.Matrix4(),pictureScale:vec(1,1),fill:new T.Color(),eyesL:new T.Vector4(),eyesR:new T.Vector4(),lips:new T.Vector4(),roll:0,active:false,live:false,hasMask:false,hasPlate:false,editing:false,mirror:false,floating:true,showEyes:true,showMouth:true,softness:.46,eyeSize:.26,mouthSize:.34,backdrop:0,leftPin:vec(),rightPin:vec(),mouthPin:vec(),joinStrength:1}))u[k]={value:v}
+ for(const [k,v] of Object.entries({surface:surface.texture,depthMap:surface.depthTexture,feed,labels,picture:null,clean:null,fit:new T.Vector3(.5,.52,.29),toLocal:new T.Matrix4(),pictureScale:vec(1,1),fill:new T.Color(),eyesL:new T.Vector4(),eyesR:new T.Vector4(),lips:new T.Vector4(),roll:0,tracked:false,live:false,hasMask:false,hasPlate:false,editing:false,mirror:false,floating:true,showEyes:true,showMouth:true,softness:.46,eyeSize:.26,mouthSize:.34,backdrop:0,leftPin:vec(),rightPin:vec(),mouthPin:vec(),joinStrength:1}))u[k]={value:v}
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,depthTest:false,depthWrite:false,vertexShader:'varying vec2 uv0;void main(){uv0=vec2(uv.x,1.-uv.y);gl_Position=vec4(position.xy,0.,1.);}',fragmentShader}))
  const copy=new T.Mesh(quad.geometry,new T.ShaderMaterial({uniforms:{tex:{value:output.texture}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'varying vec2 v;uniform sampler2D tex;void main(){gl_FragColor=texture2D(tex,v);}'}))
- let pose=null,last=0,rotation=new T.Quaternion()
+ let pose=null,received=0,last=0,rotation=new T.Quaternion()
  function track({points:p,matrix,time}){
  if(!p||!matrix)return
- const dt=time-last;last=time
+ received=performance.now();const dt=time-last;last=time
  const dist=(a,b)=>Math.hypot(A*(p[a].x-p[b].x),p[a].y-p[b].y,(p[a].z-p[b].z)*A)
  const target=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().fromArray(matrix)).normalize()
  const r=Math.max(dist(234,454)*.665,dist(10,152)*.598)
@@ -51,9 +52,10 @@ export function stage(canvas,video){
  if(name==='picture'&&img){const ratio=img.width/img.height/A;u.pictureScale.value.set(Math.min(1,1/ratio),Math.min(1,ratio))}
  }
  function draw(s,live,editing,turn,stream){
- const active=!!(live&&!editing&&pose&&performance.now()-last<350)
+ if(live)feed.needsUpdate=true
+ const tracked=!!(live&&!editing&&pose&&performance.now()-received<350)
  const f=u.fit.value
- if(active){f.copy(pose);root.quaternion.copy(rotation)}
+ if(tracked){f.copy(pose);root.quaternion.copy(rotation)}
  else {f.set(.5,.525,.292);root.rotation.set(0,turn,0)}
  f.z*=s.scale
  f.x+=s.x*f.z/A;f.y+=s.y*f.z
@@ -63,14 +65,14 @@ export function stage(canvas,video){
  u.toLocal.value.copy(root.matrixWorld).invert().multiply(camera.matrixWorld).multiply(camera.projectionMatrixInverse)
  for(const name of ['eyeSize','mouthSize','softness','joinStrength','showEyes','showMouth'])u[name].value=s[name]
  for(const name of ['leftPin','rightPin','mouthPin'])u[name].value.fromArray(s[name])
- u.live.value=live&&!editing;u.active.value=active;u.floating.value=s.floating;u.editing.value=editing
+ u.live.value=live&&!editing;u.tracked.value=tracked;u.floating.value=s.floating;u.editing.value=editing
  u.mirror.value=live&&!editing&&s.mirror;u.backdrop.value=s.backdrop;u.fill.value.set(s.color).convertLinearToSRGB()
  key.intensity=s.light
  gl.setRenderTarget(surface);gl.setClearColor(0,0);gl.clear()
- if(active||!u.live.value)gl.render(scene,camera)
+ if(tracked||!u.live.value)gl.render(scene,camera)
  gl.setRenderTarget(stream?output:null);gl.render(quad,camera)
  if(stream){gl.setRenderTarget(null);gl.render(copy,camera)}
- return active
+ return tracked
  }
  return {pivot,draw,track,image,reset(){pose=null;u.hasMask.value=false;image('clean',null)},mask(data){labels.image.data=data;labels.needsUpdate=true;u.hasMask.value=true},read:buf=>gl.readRenderTargetPixelsAsync(output,0,0,W,H,buf)}
 }
