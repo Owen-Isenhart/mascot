@@ -1,47 +1,117 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Mascot — Camera studio</title></head>
-<body>
-<header><h1><svg width="34" height="32" viewBox="0 0 34 32" fill="currentColor"><path d="M2 17 4 6Q5 0 12 5L15 7H20L24 4Q30 0 31 7L33 18Q35 30 18 30Q0 31 2 17"/><g fill="#18191a"><rect x="10" y="13" width="4" height="9" rx="2"/><rect x="21" y="13" width="4" height="9" rx="2"/></g></svg>Mascot</h1>
-<div class="actions"><button id="settings" title="Camera settings"><i data-lucide="settings-2"></i></button><button id="output"><i data-lucide="radio"></i><span>Virtual camera</span><b></b></button></div></header>
-<main><section class="workspace">
-<div id="preview">
-<canvas id="stage" width="1280" height="720" aria-label="3D preview"></canvas>
-<div id="pins" hidden></div>
-<div class="overlay"><small id="status">Preview</small><button id="expand" title="Toggle full screen"><i data-lucide="maximize"></i></button></div>
-<button id="start"><i data-lucide="video"></i><span>Start camera</span></button>
-<button id="snap" title="Save snapshot"><i data-lucide="camera"></i></button>
-<button id="home" title="Reset preview rotation" hidden><i data-lucide="rotate-ccw"></i></button>
-</div>
-<div class="row library"><h2>Objects</h2><button id="upload"><i data-lucide="plus"></i>Import model</button></div>
-<div id="models"></div>
-</section>
-<aside>
-<div class="row title"><h2 id="name">Clementine</h2><button id="reset" title="Reset this object"><i data-lucide="rotate-ccw"></i></button></div>
-<div id="normal">
-<div class="segment"><button id="float"><i data-lucide="box"></i>Floating</button><button id="head"><i data-lucide="user-round"></i>Head</button></div>
-<section><h3>Face mapping</h3>
-<label>Eyes<input type="checkbox" id="showEyes"></label>
-<label>Mouth<input type="checkbox" id="showMouth"></label>
-<button class="wide" id="align"><i data-lucide="scan-face"></i>Adjust placement</button></section>
-<section id="fit"><h3>Object fit</h3></section>
-<section><h3>Background</h3>
-<div class="row backgrounds"><button id="room" title="Camera background"><i data-lucide="video"></i></button>
-<button id="neutral" title="Studio"></button>
-<button id="lavender" title="Lilac"></button>
-<button id="sky" title="Sky"></button>
-<button id="solid" title="Custom color"><i data-lucide="pipette"></i><input type="color" id="color"></button>
-<button id="photo" title="Choose background image"><i data-lucide="image-plus"></i></button></div>
-<button class="wide" id="plate" hidden>Capture empty room</button>
-</section>
-</div>
-<div id="editor" hidden><p>Drag each point onto the front of your model. Rotate the model first if it faces sideways.</p><div id="adjust"></div><button class="wide primary" id="done">Done</button></div>
-</aside>
-</main>
-<dialog><div class="row"><h2>Camera settings</h2><button id="close" title="Close"><i data-lucide="x"></i></button></div>
-<p>Input device</p><select id="devices"><option value="">Default camera</option></select>
-<label>Mirror video<input id="mirror" type="checkbox"></label><p id="stats">1280 × 720 · 30 fps target</p>
-<h3>Linux virtual camera</h3><p>Install FFmpeg and v4l2loopback. Create the device with</p><code>sudo modprobe v4l2loopback video_nr=10 card_label=Mascot exclusive_caps=1</code><p>Start the camera, enable Virtual camera, then select Mascot in your call.</p></dialog>
-<div role="status" id="notice" hidden></div>
-<input hidden type="file" id="file" accept=".glb,.gltf,.obj,.stl,.ply"><input hidden type="file" id="image" accept="image/*">
-<video muted autoplay playsinline hidden></video>
-<script type="module" src="/src/main.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Mascot — Camera studio</title>
+  </head>
+  <body>
+    <header>
+      <h1>
+        <svg width="34" height="32" viewBox="0 0 34 32" fill="currentColor">
+          <path d="M2 17 4 6Q5 0 12 5L15 7H20L24 4Q30 0 31 7L33 18Q35 30 18 30Q0 31 2 17" />
+          <g fill="#18191a">
+            <rect x="10" y="13" width="4" height="9" rx="2" />
+            <rect x="21" y="13" width="4" height="9" rx="2" />
+          </g></svg
+        >Mascot
+      </h1>
+      <div class="actions">
+        <button id="settings" title="Camera settings"><i data-lucide="settings-2"></i></button
+        ><button id="output"><i data-lucide="radio"></i><span>Virtual camera</span><b></b></button>
+      </div>
+    </header>
+    <main>
+      <section class="workspace">
+        <div id="preview">
+          <canvas id="stage" width="1280" height="720" aria-label="3D preview"></canvas>
+          <div id="pins" hidden></div>
+          <div class="overlay">
+            <small id="status">Preview</small
+            ><button id="expand" title="Toggle full screen"><i data-lucide="maximize"></i></button>
+          </div>
+          <button id="start"><i data-lucide="video"></i><span>Start camera</span></button>
+          <button id="snap" title="Save snapshot"><i data-lucide="camera"></i></button>
+          <button id="home" title="Reset preview rotation" hidden>
+            <i data-lucide="rotate-ccw"></i>
+          </button>
+        </div>
+        <div class="row library">
+          <h2>Objects</h2>
+          <button id="upload"><i data-lucide="plus"></i>Import model</button>
+        </div>
+        <div id="models"></div>
+      </section>
+      <aside>
+        <div class="row title">
+          <h2 id="name">Clementine</h2>
+          <button id="reset" title="Reset this object"><i data-lucide="rotate-ccw"></i></button>
+        </div>
+        <div id="normal">
+          <div class="segment">
+            <button id="float"><i data-lucide="box"></i>Floating</button
+            ><button id="head"><i data-lucide="user-round"></i>Head</button>
+          </div>
+          <section>
+            <h3>Face mapping</h3>
+            <label>Eyes<input type="checkbox" id="showEyes" /></label>
+            <label>Mouth<input type="checkbox" id="showMouth" /></label>
+            <button class="wide" id="align"><i data-lucide="scan-face"></i>Adjust placement</button>
+          </section>
+          <section id="fit"><h3>Object fit</h3></section>
+          <section>
+            <h3>Background</h3>
+            <div class="row backgrounds">
+              <button id="room" title="Camera background"><i data-lucide="video"></i></button>
+              <button id="neutral" title="Studio"></button>
+              <button id="lavender" title="Lilac"></button>
+              <button id="sky" title="Sky"></button>
+              <button id="solid" title="Custom color">
+                <i data-lucide="pipette"></i><input type="color" id="color" />
+              </button>
+              <button id="photo" title="Choose background image">
+                <i data-lucide="image-plus"></i>
+              </button>
+            </div>
+            <button class="wide" id="plate" hidden>Capture empty room</button>
+          </section>
+        </div>
+        <div id="editor" hidden>
+          <p>
+            Drag each point onto the front of your model. Rotate the model first if it faces
+            sideways.
+          </p>
+          <button class="wide" id="refit">Fit points to this view</button>
+          <div id="adjust"></div>
+          <button class="wide primary" id="done">Done</button>
+        </div>
+      </aside>
+    </main>
+    <dialog>
+      <div class="row">
+        <h2>Camera settings</h2>
+        <button id="close" title="Close"><i data-lucide="x"></i></button>
+      </div>
+      <p>Input device</p>
+      <select id="devices">
+        <option value="">Default camera</option>
+      </select>
+      <label>Mirror video<input id="mirror" type="checkbox" /></label>
+      <p id="stats">1280 × 720 · 30 fps target</p>
+      <h3>Linux virtual camera</h3>
+      <p>Install FFmpeg and v4l2loopback. Create the device with</p>
+      <code>sudo modprobe v4l2loopback video_nr=10 card_label=Mascot exclusive_caps=1</code>
+      <p>Start the camera, enable Virtual camera, then select Mascot in your call.</p>
+    </dialog>
+    <div role="status" id="notice" hidden></div>
+    <input hidden type="file" id="file" accept=".glb,.gltf,.obj,.stl,.ply" /><input
+      hidden
+      type="file"
+      id="image"
+      accept="image/*"
+    />
+    <video muted autoplay playsinline hidden></video>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
