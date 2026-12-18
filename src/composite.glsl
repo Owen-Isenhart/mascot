@@ -7,7 +7,7 @@ uniform vec3 fit,fill;
 uniform vec2 leftPin,rightPin,mouthPin,pictureScale;
 uniform float eyeSize,mouthSize,softness,joinStrength,gaze;
 uniform vec4 expression;
-uniform bool features,showEyes,showMouth,mirror,floating,editing;
+uniform bool cutout,features,showEyes,showMouth,mirror,floating,editing;
 uniform int backdrop;
 const vec2 aspect=vec2(1.77777778,1.);
 const vec3 ink=vec3(.095,.067,.069);
@@ -62,5 +62,5 @@ void main(){
    float collar=smoothstep(.53,.97,rel.y)*(1.-smoothstep(.25,.74,abs(rel.x)));
    material*=1.-.48*joinStrength*collar*exp(-max(0.,rel.y-1.)*3.);
  }
- gl_FragColor=vec4(mix(bg,material,obj.a),1.);
+ gl_FragColor=vec4(mix(bg,material,obj.a),cutout?obj.a:1.);
 }

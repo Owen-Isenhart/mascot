@@ -72,6 +72,7 @@ export function stage(canvas) {
     expression: new T.Vector4(1, 1, 0, 0),
     gaze: 0,
     features: true,
+    cutout: false,
     editing: false,
     mirror: false,
     floating: true,
@@ -114,7 +115,7 @@ export function stage(canvas) {
     const ratio = img.width / img.height / A
     u.pictureScale.value.set(Math.min(1, 1 / ratio), Math.min(1, ratio))
   }
-  function draw(s, live, editing, turn, stream) {
+  function draw(s, live, editing, turn, stream, cutout = false) {
     const target = live && !editing ? surface : preview || surface
     const low = target === surface && reduced
     u.surface.value = target.texture
@@ -152,6 +153,7 @@ export function stage(canvas) {
     ])
       u[name].value = s[name]
     for (const name of ['leftPin', 'rightPin', 'mouthPin']) u[name].value.fromArray(s[name])
+    u.cutout.value = cutout
     u.features.value = !live || pose.features
     if (tracked) u.expression.value.fromArray(pose.expression)
     else u.expression.value.set(1, 1, 0, 0)

@@ -18,7 +18,8 @@
         >Mascot
       </h1>
       <div class="actions">
-        <button id="settings" title="Camera settings"><i data-lucide="settings-2"></i></button
+        <button id="obs" title="OBS Browser Source">OBS<b></b></button
+        ><button id="settings" title="Camera settings"><i data-lucide="settings-2"></i></button
         ><button id="output"><i data-lucide="radio"></i><span>Virtual camera</span><b></b></button>
       </div>
     </header>
@@ -107,6 +108,25 @@
       <p>Install FFmpeg and v4l2loopback. Create the device with</p>
       <code>sudo modprobe v4l2loopback video_nr=10 card_label=Mascot exclusive_caps=1</code>
       <p>Start the camera, enable Virtual camera, then select Mascot in your call.</p>
+    </dialog>
+    <dialog id="obsDialog">
+      <div class="row">
+        <h2>OBS Browser Source</h2>
+        <button id="obsClose" title="Close"><i data-lucide="x"></i></button>
+      </div>
+      <p>
+        Start the camera and copy the source URL. In OBS, add a <strong>Browser</strong> source,
+        paste the URL and set the size to <strong>1280 × 720</strong>.
+      </p>
+      <input id="link" aria-label="OBS source URL" readonly />
+      <button id="copy" class="wide primary">Copy source URL</button>
+      <label>OBS output<input type="checkbox" id="broadcast" /></label>
+      <label>Transparent background<input type="checkbox" id="transparent" /></label>
+      <p id="obsStatus" role="status"></p>
+      <p>
+        Keep Mascot open. Only the rendered scene goes to OBS. Leave the physical webcam out of your
+        OBS scene.
+      </p>
     </dialog>
     <div role="status" id="notice" hidden></div>
     <input hidden type="file" id="file" accept=".glb,.gltf,.obj,.stl,.ply" /><input

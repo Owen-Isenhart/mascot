@@ -1,3 +1,4 @@
+import { obsControls } from './obs'
 import '@fontsource-variable/inter/index.css'
 import './style.css'
 import {
@@ -57,7 +58,8 @@ const view = stage(canvas),
     dirty = true
     render(performance.now())
   }),
-  output = bridge(view, $('output'), notify)
+  obs = obsControls(notify),
+  output = bridge(view, $('output'), notify, obs)
 let live = false,
   editing = false,
   turn = 0,
@@ -262,6 +264,7 @@ for (const key of ['mirror', 'showEyes', 'showMouth'])
     refresh()
   }
 $('align').onclick = () => {
+  obs.setLive(false)
   output.stop()
   turn = 0
   editing = true
@@ -269,6 +272,7 @@ $('align').onclick = () => {
 }
 $('done').onclick = () => {
   editing = false
+  obs.setLive(live)
   refresh()
 }
 $('neutral').onclick = () => {
@@ -379,6 +383,7 @@ $('devices').onchange = () => {
 function stop() {
   live = false
   video.cancelVideoFrameCallback(frameId)
+  obs.setLive(false)
   output.stop()
   tracking.stop()
   video.srcObject?.getTracks().forEach((t) => t.stop())
@@ -422,6 +427,7 @@ async function start() {
       throw Error('Select a physical webcam in settings')
     await video.play()
     live = true
+    obs.setLive(!editing)
     tracking.start()
     frame()
     refresh()
@@ -442,7 +448,7 @@ let count = 0,
 function render(now) {
   if (dirty) {
     const stream = live && !editing && output.ready(now)
-    const active = view.draw(s, live, editing, turn, stream)
+    const active = view.draw(s, live, editing, turn, stream, stream && obs.transparent)
     if (stream) output.send(now)
     $('status').textContent = editing ? 'Placement' : live ? active : 'Preview'
     $('status').classList.toggle('on', live && !editing && active === 'Tracking')

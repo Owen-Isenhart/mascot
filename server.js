@@ -1,3 +1,4 @@
+import { relay } from './obs-relay.js'
 import { createServer, preview } from 'vite'
 import { WebSocketServer } from 'ws'
 import { spawn } from 'node:child_process'
@@ -11,12 +12,16 @@ const sockets = new WebSocketServer({
   maxPayload: 1280 * 720 * 4,
   perMessageDeflate: false,
 })
+const connect = relay()
 let producer
 app.httpServer.on('upgrade', (req, socket, head) => {
-  if (req.url != '/camera') return
+  const obs = /^\/obs\/(watch|publish)\/([0-9a-f-]{36})$/.exec(req.url)
+  if (!obs && req.url != '/camera') return
   if (req.headers.origin !== 'http://127.0.0.1:' + port || req.headers.host !== '127.0.0.1:' + port)
     return socket.destroy()
-  sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit('connection', ws))
+  sockets.handleUpgrade(req, socket, head, (ws) =>
+    obs ? connect(ws, obs[1], obs[2]) : sockets.emit('connection', ws),
+  )
 })
 sockets.on('connection', (ws) => {
   if (producer) return ws.close(1013, 'Virtual camera already in use')

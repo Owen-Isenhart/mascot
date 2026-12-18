@@ -65,6 +65,28 @@ try {
   await shot('sky')
   await p.click('#float')
   await shot('floating')
+  await p.click('#obs')
+  const url = await p.inputValue('#link')
+  await p.click('#copy')
+  await p.click('#obsClose')
+  const receiver = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  receiver.on('pageerror', (e) => failures.push(String(e)))
+  await receiver.goto(url)
+  await receiver.waitForFunction(
+    () =>
+      document.querySelector('canvas').getContext('2d').getImageData(0, 0, 1, 1).data[3] === 255,
+  )
+  await receiver.screenshot({ path: output + 'obs.png' })
+  await p.click('#obs')
+  await p.click('#transparent')
+  await p.click('#obsClose')
+  await receiver.waitForFunction(() => {
+    const ctx = document.querySelector('canvas').getContext('2d')
+    return (
+      ctx.getImageData(0, 0, 1, 1).data[3] === 0 && ctx.getImageData(640, 360, 1, 1).data[3] === 255
+    )
+  })
+  await receiver.screenshot({ path: output + 'cutout.png', omitBackground: true })
   await p.click('#output')
   for (let i = 0; i < 100 && !packet; i++) await p.waitForTimeout(150)
   assert.equal(packet?.length, 1280 * 720 * 4)
@@ -100,8 +122,14 @@ try {
   await shot('plain')
   await p.click('#start')
   await p.waitForFunction(() => document.querySelector('#status').textContent === 'Preview')
+  await receiver.waitForFunction(
+    () =>
+      document.querySelector('canvas').getContext('2d').getImageData(640, 360, 1, 1).data[3] === 0,
+  )
   assert.deepEqual(failures, [])
-  console.log('Camera, mask, placement, import, background and FFmpeg checks passed')
+  console.log(
+    'Camera, mask, placement, import, background, OBS relay, alpha, disconnect and FFmpeg checks passed',
+  )
 } finally {
   await browser.close()
 }

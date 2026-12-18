@@ -518,3 +518,36 @@ select {
     flex-basis: 106px;
   }
 }
+#obs.on b {
+  background: var(--lime);
+}
+#obs {
+  font-size: 13px;
+  gap: 7px;
+}
+#link {
+  border: 1px solid var(--line);
+  width: 100%;
+  font: 12px monospace;
+  border-radius: 7px;
+  padding: 10px;
+  background: #151619;
+  cursor: text;
+}
+#copy {
+  margin-bottom: 14px;
+}
+#obsStatus {
+  color: var(--lime);
+}
+@media (max-width: 540px) {
+  #output span {
+    display: none;
+  }
+  #output {
+    padding: 0 9px;
+  }
+  #obs {
+    padding: 0 6px;
+  }
+}

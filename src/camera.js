@@ -66,7 +66,7 @@ export function tracker(view, notify, onFrame) {
         .join(' · '),
   }
 }
-export function bridge(view, button, notify) {
+export function bridge(view, button, notify, obs) {
   let socket,
     waiting = false,
     reading = false,
@@ -91,21 +91,23 @@ export function bridge(view, button, notify) {
     }
   }
   function ready(now) {
-    return socket?.readyState === 1 && !waiting && !reading && now - last >= 24
+    return (obs.ready() || (socket?.readyState === 1 && !waiting)) && !reading && now - last >= 24
   }
   async function send(now) {
     last = now
     reading = true
-    const target = socket
+    const target = socket,
+      receiver = obs.ready() ? obs.socket : null
     try {
       await view.read(pixels)
-      if (target === socket && target.readyState === 1) {
+      if (receiver) obs.send(receiver, pixels)
+      if (target && target === socket && target.readyState === 1 && !waiting) {
         waiting = true
         target.send(pixels)
       }
     } catch (e) {
       notify(e.message)
-      target.close()
+      target?.close()
     } finally {
       reading = false
     }
