@@ -37,7 +37,7 @@ createIcons({
   },
 })
 const $ = (id) => document.getElementById(id),
-  video = document.querySelector('video'),
+  video = document.createElement('video'),
   canvas = $('stage')
 let timer
 function notify(message) {
@@ -46,15 +46,14 @@ function notify(message) {
   $('notice').hidden = false
   timer = setTimeout(() => ($('notice').hidden = true), 5400)
 }
-const source = document.createElement('canvas')
-source.width = 1280
-source.height = 720
-const ctx = source.getContext('2d', { alpha: false })
-const pending = source.cloneNode(),
-  capture = pending.getContext('2d', { alpha: false })
-const view = stage(canvas, source),
+video.muted = true
+video.playsInline = true
+video.disablePictureInPicture = true
+video.disableRemotePlayback = true
+const pending = new OffscreenCanvas(640, 360)
+const capture = pending.getContext('2d', { alpha: false })
+const view = stage(canvas),
   tracking = tracker(view, notify, () => {
-    ctx.drawImage(pending, 0, 0)
     dirty = true
     render(performance.now())
   }),
@@ -64,8 +63,7 @@ let live = false,
   turn = 0,
   dirty = true,
   current,
-  frameId,
-  captureTimer
+  frameId
 const defaults = {
   leftPin: [-0.3, -0.03],
   rightPin: [0.3, -0.03],
@@ -76,6 +74,7 @@ const defaults = {
   x: 0,
   y: 0,
   scale: 1,
+  jacket: '#424958',
   joinStrength: 0.88,
   light: 2.15,
   pitch: 0,
@@ -116,7 +115,7 @@ function range(parent, key, title, min, max, unit = '%') {
 }
 range('fit', 'scale', 'Scale', 0.35, 2)
 range('fit', 'y', 'Vertical offset', -0.8, 0.8)
-range('fit', 'joinStrength', 'Neck blend', 0, 1)
+range('fit', 'joinStrength', 'Collar shadow', 0, 1)
 range('adjust', 'yaw', 'Turn', -Math.PI, Math.PI, '°')
 range('adjust', 'pitch', 'Tilt', -Math.PI, Math.PI, '°')
 range('adjust', 'roll', 'Roll', -Math.PI, Math.PI, '°')
@@ -151,7 +150,7 @@ function refresh() {
   $('head').classList.toggle('selected', !s.floating)
   $('color').value = s.color
   const selected = [
-    'room',
+    'neutral',
     s.color === '#bfb4ed' ? 'lavender' : s.color === '#acd4ed' ? 'sky' : 'solid',
     'photo',
     'neutral',
@@ -159,7 +158,8 @@ function refresh() {
   document
     .querySelectorAll('.backgrounds button')
     .forEach((el) => el.classList.toggle('selected', el.id === selected))
-  $('plate').hidden = s.backdrop !== 0
+  $('coat').hidden = s.floating
+  $('jacket').value = s.jacket
   for (const name of pins) {
     const [x, y] = s[name]
     $(name).style.left = 50 + x * 0.292 * 56.25 + '%'
@@ -248,12 +248,12 @@ $('refit').onclick = () => {
 $('reset').onclick = () => select(current, true)
 $('float').onclick = () => {
   s.floating = true
-  if (s.backdrop === 0 && !plate) s.backdrop = 3
+
   refresh()
 }
 $('head').onclick = () => {
   s.floating = false
-  if (s.backdrop === 3) s.backdrop = 0
+
   refresh()
 }
 for (const key of ['mirror', 'showEyes', 'showMouth'])
@@ -275,11 +275,9 @@ $('neutral').onclick = () => {
   s.backdrop = 3
   refresh()
 }
-$('room').onclick = () => {
-  s.backdrop = 0
+$('jacket').oninput = (e) => {
+  s.jacket = e.target.value
   refresh()
-  if (s.floating && !plate)
-    notify('Capture the empty room to hide your body. Studio is used until then.')
 }
 function color(value) {
   s.color = value
@@ -302,7 +300,7 @@ $('image').onchange = async (e) => {
     } finally {
       URL.revokeObjectURL(url)
     }
-    view.image('picture', img)
+    view.image(img)
     s.backdrop = 2
     refresh()
   } catch {
@@ -352,28 +350,6 @@ $('snap').onclick = () => {
   a.download = 'mascot.png'
   a.click()
 }
-let plate = false
-$('plate').onclick = () => {
-  if (!live) return notify('Start your camera first.')
-  let left = 5
-  clearInterval(captureTimer)
-  $('plate').textContent = 'Step out · 5'
-  captureTimer = setInterval(() => {
-    if (--left) {
-      $('plate').textContent = 'Step out · ' + left
-      return
-    }
-    clearInterval(captureTimer)
-    const copy = document.createElement('canvas')
-    copy.width = 1280
-    copy.height = 720
-    cropCamera(copy.getContext('2d'))
-    view.image('clean', copy)
-    plate = true
-    $('plate').textContent = 'Retake empty room'
-    notify('Room captured. You can step back in.')
-  }, 1000)
-}
 const dialog = document.querySelector('dialog')
 async function devices() {
   const items = (await navigator.mediaDevices.enumerateDevices()).filter(
@@ -402,9 +378,6 @@ $('devices').onchange = () => {
 }
 function stop() {
   live = false
-  plate = false
-  clearInterval(captureTimer)
-  $('plate').textContent = 'Capture empty room'
   video.cancelVideoFrameCallback(frameId)
   output.stop()
   tracking.stop()
@@ -415,8 +388,8 @@ function stop() {
 function cropCamera(context) {
   const w = video.videoWidth,
     h = video.videoHeight,
-    k = Math.max(1280 / w, 720 / h)
-  context.drawImage(video, (1280 - w * k) / 2, (720 - h * k) / 2, w * k, h * k)
+    k = Math.max(640 / w, 360 / h)
+  context.drawImage(video, (640 - w * k) / 2, (360 - h * k) / 2, w * k, h * k)
 }
 // Browsers may suspend animation callbacks when a video call has focus.
 setInterval(() => {
@@ -429,7 +402,7 @@ function frame() {
 }
 function submitFrame() {
   cropCamera(capture)
-  tracking.submit(pending, performance.now(), !s.floating || s.backdrop === 0)
+  tracking.submit(pending, performance.now())
 }
 async function start() {
   $('start').disabled = true
@@ -471,14 +444,8 @@ function render(now) {
     const stream = live && !editing && output.ready(now)
     const active = view.draw(s, live, editing, turn, stream)
     if (stream) output.send(now)
-    $('status').textContent = editing
-      ? 'Placement'
-      : live
-        ? active
-          ? 'Tracking'
-          : 'Looking for face'
-        : 'Preview'
-    $('status').classList.toggle('on', active)
+    $('status').textContent = editing ? 'Placement' : live ? active : 'Preview'
+    $('status').classList.toggle('on', live && !editing && active === 'Tracking')
     dirty = false
     count++
   }

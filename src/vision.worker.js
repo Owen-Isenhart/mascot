@@ -1,3 +1,4 @@
+import { measureFace, measureHeads } from './motion'
 import { FaceLandmarker, ImageSegmenter, FilesetResolver } from '@mediapipe/tasks-vision'
 let task, segment
 self.onmessage = async ({ data: { init, frame, time, gpu } }) => {
@@ -21,21 +22,19 @@ self.onmessage = async ({ data: { init, frame, time, gpu } }) => {
       // Background, hair, body skin, face skin, clothing, accessories.
       task.segmentForVideo(frame, time, ({ confidenceMasks: m }) => {
         const { width, height } = m[0]
-        const mask = new Uint8Array(width * height * 4)
-        const planes = m.map((p) => p.getAsFloat32Array())
-        for (let i = 0; i < width * height; i++) {
-          mask[i * 4] = 255 * (1 - planes[0][i])
-          mask[i * 4 + 1] = 255 * Math.min(1, planes[1][i] + planes[3][i])
-          mask[i * 4 + 2] = 255 * planes[2][i]
-          mask[i * 4 + 3] = 255
-        }
-        self.postMessage({ mask, time, width, height }, [mask.buffer])
+        const body = measureHeads(
+          width,
+          height,
+          m[1].getAsFloat32Array(),
+          m[3].getAsFloat32Array(),
+          m[4].getAsFloat32Array(),
+        )
+        self.postMessage({ body, time })
       })
     } else {
       const r = task.detectForVideo(frame, time)
       self.postMessage({
-        points: r.faceLandmarks[0],
-        matrix: r.facialTransformationMatrixes[0]?.data,
+        face: measureFace(r.faceLandmarks[0], r.facialTransformationMatrixes[0]?.data),
         time,
       })
     }

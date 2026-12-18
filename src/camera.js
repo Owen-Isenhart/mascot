@@ -19,7 +19,7 @@ export function tracker(view, notify, onFrame) {
           return
         }
         if (!data.ready) {
-          if (data.mask) view.mask(data)
+          if (data.body) view.mask(data)
           else {
             view.track(data)
             onFrame()
@@ -31,9 +31,9 @@ export function tracker(view, notify, onFrame) {
       w.postMessage({ init, gpu: !view.software })
     }
   }
-  function submit(source, time, mask) {
+  function submit(source, time) {
     for (const w of workers) {
-      if (w.failed || !w.ready || (w.kind === 'mask' && !mask)) continue
+      if (w.failed || !w.ready) continue
       w.ready = false
       const id = generation
       createImageBitmap(source, {

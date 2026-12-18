@@ -59,11 +59,13 @@
             <label>Mouth<input type="checkbox" id="showMouth" /></label>
             <button class="wide" id="align"><i data-lucide="scan-face"></i>Adjust placement</button>
           </section>
-          <section id="fit"><h3>Object fit</h3></section>
+          <section id="fit">
+            <h3>Object fit</h3>
+            <label id="coat" hidden>Jacket<input type="color" id="jacket" /></label>
+          </section>
           <section>
             <h3>Background</h3>
             <div class="row backgrounds">
-              <button id="room" title="Camera background"><i data-lucide="video"></i></button>
               <button id="neutral" title="Studio"></button>
               <button id="lavender" title="Lilac"></button>
               <button id="sky" title="Sky"></button>
@@ -74,7 +76,6 @@
                 <i data-lucide="image-plus"></i>
               </button>
             </div>
-            <button class="wide" id="plate" hidden>Capture empty room</button>
           </section>
         </div>
         <div id="editor" hidden>
@@ -93,6 +94,9 @@
         <h2>Camera settings</h2>
         <button id="close" title="Close"><i data-lucide="x"></i></button>
       </div>
+      <p>
+        Tracking only. Camera pixels never enter the scene. Use a photo for your room background.
+      </p>
       <p>Input device</p>
       <select id="devices">
         <option value="">Default camera</option>
@@ -111,7 +115,7 @@
       id="image"
       accept="image/*"
     />
-    <video muted autoplay playsinline hidden></video>
+
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
