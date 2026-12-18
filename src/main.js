@@ -76,7 +76,7 @@ const defaults = {
   x: 0,
   y: 0,
   scale: 1,
-  zoom: 1,
+  deskZoom: 1,
   fingers: true,
   jacket: '#424958',
   joinStrength: 0.88,
@@ -118,7 +118,7 @@ function range(parent, key, title, min, max, unit = '%') {
       Math.round(s[key] * (unit === '°' ? 180 / Math.PI : 100)) + unit
   })
 }
-range('bodyOptions', 'zoom', 'Framing', 0.7, 3)
+range('bodyOptions', 'deskZoom', 'Framing', 0.72, 1.2)
 range('fitControls', 'scale', 'Scale', 0.35, 2)
 range('fitControls', 'y', 'Vertical offset', -0.8, 0.8)
 range('fitControls', 'joinStrength', 'Collar shadow', 0, 1)

@@ -1,6 +1,6 @@
 # Mascot
 
-A Linux VTuber studio for one performer. Choose **Floating** for a head alone or **Full body** for an articulated avatar. Use any supported object as the head of the built-in suit, or import a VRM 1.0 humanoid. Tracking runs locally. Webcam pixels never enter the renderer.
+A Linux VTuber studio for one performer. Choose **Floating** for a head alone or **Upper body** for a seated, chest-up avatar. Use any supported object as the head of the built-in suit, or import a VRM 1.0 humanoid. Tracking runs locally. Webcam pixels never enter the renderer.
 
 ![Mascot studio showing the Clementine starter model](docs/studio.png)
 
@@ -18,14 +18,14 @@ npm run build
 npm start
 ```
 
-**Updating from the original build?** Close all old Mascot tabs and stop the running server first. Run `git pull --ff-only origin work`, then `./mascot` and open a fresh tab. Check that the mode selector shows **Full body**.
+**Updating from the original build?** Close all old Mascot tabs and stop the running server first. Run `git pull --ff-only origin work`, then `./mascot` and open a fresh tab. Check that the mode selector shows **Upper body**.
 
 ## Set up a performance
 
-1. Start the camera. Face it with your eyes open and your mouth relaxed. Select **Set neutral pose** to capture the resting expression and center the hips. Repeat after changing the camera position.
-2. In **Full body**, step back until the camera sees your shoulders, elbows, wrists, hips, knees and feet. Use **Framing** to zoom the rendered character for a seated stream. Zooming the character cannot recover joints outside the camera view. A close-up improves subtle facial tracking. A full-length shot gives the body detector more information.
+1. Start the camera. Face it with your eyes open and your mouth relaxed. Select **Set neutral pose** to capture the resting expression and center your shoulders and zero your resting torso angle. Repeat after changing the camera position.
+2. In **Upper body**, sit at your desk with both shoulders in frame. Keep the camera near eye level and leave space on either side for gestures. **Framing** adjusts the rendered crop. It does not change the area seen by the webcam.
 3. Try raising one eyebrow, blinking, speaking, smiling, frowning and rounding your lips. Lip shapes are inferred visually. Mascot does not record the microphone or analyze speech. Turning off **Finger tracking** leaves the pose-based arm and wrist controls running.
-4. Check shoulder, elbow and hand motion before going live. Low-confidence limbs briefly hold, then ease toward rest. A single camera can confuse crossed arms, curled fingers or hidden limbs. Feet can slide since there is no floor sensor. Looking up or rotating the head cannot translate the skeleton.
+4. Rest your hands below the frame, then raise one at a time. A visible hand can guide the arm when the elbow is hidden. When tracking disappears the arm briefly holds, then eases toward rest. A single webcam can confuse overlapping hands and cannot see fingers below the desk or measure exact depth. Hip and leg estimates are ignored.
 5. Choose **Floating** to release the pose and hand workers. In either mode the preview and OBS use the same composited scene.
 
 ### VRM humanoids
@@ -50,13 +50,13 @@ This boundary covers Mascot's camera input. Choose imported photos, textures and
 
 ## Tracking through a turn
 
-When the face detector loses landmarks, Mascot hides projected features or relaxes the VRM expression and tracks the nearest head-shaped hair and face region. Full body mode can also estimate yaw from the direction between the ears and nose. The model continues rotating based on the last measured direction, tilt and amount of visible face. Back-facing rotation is an estimate. If no usable position estimate remains, the avatar holds its pose until tracking resumes. A single webcam cannot measure the exact orientation of the back of a head. Hats, long hair, multiple people, low light and leaving the frame may affect positioning.
+When the face detector loses landmarks, Mascot hides projected features or relaxes the VRM expression and tracks the nearest head-shaped hair and face region. Upper body mode can also estimate yaw from the direction between the ears and nose. The model continues rotating based on the last measured direction, tilt and amount of visible face. Back-facing rotation is an estimate. If no usable position estimate remains, the avatar holds its pose until tracking resumes. A single webcam cannot measure the exact orientation of the back of a head. Hats, long hair, multiple people, low light and leaving the frame may affect positioning.
 
 ## Fit a head
 
 1. Click a starter or drop a model into the window. **GLB** with embedded textures is preferred. Embedded glTF, OBJ geometry, STL and triangle PLY also work. Draco and Meshopt decoding are local. External buffers, sidecar materials, point clouds, KTX2 and animation playback are unsupported. For other formats export a self-contained GLB from Blender. Use a centered opaque mesh with a broad front for best coverage.
 2. Drag the preview to inspect the mesh. **Adjust placement** sets the saved orientation. Use turn, tilt and roll, then **Fit points to this view** on a custom model. The algorithm finds a wide continuous region of the silhouette. It cannot infer the intended front of every object. Drag individual rings, set patch sizes and choose **Done**. Editing turns virtual output off. Right-click an imported thumbnail to remove it.
-3. Choose the physical input in settings and click **Start camera**. In Full body mode you can set the jacket color and collar shadow. Expand Head fit to adjust head scale and offsets. Mirror affects outgoing video too.
+3. Choose the physical input in settings and click **Start camera**. In Upper body mode you can set the jacket color and collar shadow. Expand Head fit to adjust head scale and offsets. Mirror affects outgoing video too.
 4. Use the studio, a solid color or an imported image for the background. For a room backdrop, load a face-free photo of the room.
 
 Try the included [Jade cat model](examples/Jade.glb) with **Import model**. The file is in the examples directory of the checkout.
@@ -97,16 +97,17 @@ FIXTURE=/tmp/body.y4m REQUIRE_HANDS=1 node tests/body.mjs
 
 ### Physical camera checklist
 
-- Open settings after 15 seconds of tracking. Record displayed FPS and detector times in Full body and Floating. These are render rate and worker turnaround, not glass-to-glass latency. For end-to-end latency film your face and the receiving preview together at 60 fps and count the frames between blinks.
+- Sit still with hands below the camera for 15 seconds. Lean and turn each way, then wave with one hand, hide its elbow, reach across your chest and lower it. Check that the other arm stays relaxed and the moving arm returns to rest.
+- Open settings after 15 seconds of tracking. Record displayed FPS and detector times in Upper body and Floating. These are render rate and worker turnaround, not glass-to-glass latency. For end-to-end latency film your face and the receiving preview together at 60 fps and count the frames between blinks.
 - Blink, speak, turn away and look upward. Watch for the features to disappear while the model stays visible. Repeat with Jade and check the return to front-facing tracking. In OBS, test the source over a colored background and stop sharing to verify it clears.
 - With output on, run `ffplay -f v4l2 /dev/video10` or select Mascot in a call. Confirm orientation, colors and continuity with another window focused. If something fails, capture the browser version, GPU, distribution, tracking stats and terminal error. No face footage is needed for initial diagnosis.
 
-The development machine has no webcam, GPU acceleration or loopback device. In its two-CPU Chromium software renderer the portrait fixture gave roughly 3–4 fps in Full body mode. Hardware latency and sustained 30 fps have not been verified. Check `chrome://gpu` if the settings panel reports software rendering.
+The development machine has no webcam, GPU acceleration or loopback device. In its two-CPU Chromium software renderer the portrait fixture gave roughly 3–4 fps in Upper body mode. Hardware latency and sustained 30 fps have not been verified. Check `chrome://gpu` if the settings panel reports software rendering.
 
 ## Implementation notes
 
 - The [Face Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker/web_js) runs in a dedicated worker. A second worker uses the [multi-class segmenter](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) with GPU preference and CPU fallback. Connected components provide coarse position and scale during turns. The renderer smooths pose using quaternion interpolation.
-- [Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) supplies 33 screen and world landmarks. The solver isolates shoulder and pelvis rotation, keeps fixed bone lengths and filters low-confidence joints. [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) supplies 21 points per hand. Wrist proximity matches hands to arms. Workers skip frames while busy.
+- [Pose Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker/web_js) supplies 33 screen and world landmarks. The seated solver uses the shoulder midpoint, slope and estimated depth difference. Motion filters reject small changes and isolated jumps. A fixed-length arm solver uses a visible elbow as a guide and keeps sleeves clear of the torso. [Hand Landmarker](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js) supplies 21 points per hand. Wrist proximity, previous positions and handedness match both hands to arms together. Workers skip frames while busy.
 - The optional [three-vrm](https://github.com/pixiv/three-vrm) adapter maps the same solved movements onto [humanoid bones](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/humanoid.md) and [expressions](https://github.com/vrm-c/vrm-specification/blob/master/specification/VRMC_vrm-1.0/expressions.md).
 - [Three.js](https://threejs.org/docs/pages/GLTFLoader.html) renders an illuminated surface and depth texture. The compositor reconstructs object coordinates for the animated eyes and mouth. SwiftShader or llvmpipe live rendering drops to 640 × 360 and upscales. The standard path uses 1280 × 720 and multisampling.
 - OBS receives uncompressed RGBA over a loopback WebSocket. Only one outstanding frame is allowed per viewer. The studio skips readback when no output is active.

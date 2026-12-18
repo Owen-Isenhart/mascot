@@ -149,10 +149,11 @@ export function stage(canvas) {
     const full = !s.floating && !editing && !vrm
     if (full) {
       const actor = live ? rig : rest
-      const unit = 0.208 * s.zoom
+      const zoom = 2.5 * s.deskZoom
+      const unit = 0.208 * zoom
       const anchor = coat.update(actor, s.jacket)
       coat.group.position.copy(actor.offset).multiplyScalar(unit)
-      coat.group.position.y += -0.08 - (s.zoom - 1) * 0.81
+      coat.group.position.y += -0.08 - (zoom - 1) * 0.94
       coat.group.scale.setScalar(unit)
       anchor.multiplyScalar(unit).add(coat.group.position)
       f.set(0.5 + anchor.x / (2 * A), 0.5 - anchor.y * 0.5, unit * 0.5)

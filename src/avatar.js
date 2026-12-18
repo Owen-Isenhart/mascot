@@ -139,7 +139,7 @@ export function avatar() {
         0,
       )
       palm.position.copy(wrist)
-      const detailed = rig.time - a.handTime < 300
+      const detailed = a.confirmed && rig.time - a.handTime < a.handHold
       if (detailed) palm.quaternion.copy(a.palm)
       else palm.quaternion.setFromUnitVectors(down, a.hand)
       for (let f = 0; f < 5; f++) {

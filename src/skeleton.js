@@ -44,6 +44,8 @@ function limb(sign) {
     wristTime: -Infinity,
     point: null,
     lastArm: -Infinity,
+    stepTime: -Infinity,
+    handHold: 300,
     confirmed: false,
     samples: 0,
     lastElbow: -Infinity,
@@ -85,9 +87,8 @@ function aim(current, target, dt, slow = false) {
     .normalize()
 }
 
-// Only pose ticks commit arm motion. The asynchronous hand worker supplies
-// wrist observations and finger rotations, never a competing arm rotation.
-function moveArm(a, side, body, p, time, dt) {
+// Cache pose observations separately from the hand detector.
+function observeArm(a, side, body, p, time, dt) {
   const i = side === 1 ? 0 : 1
   const elbow = p?.[13 + i],
     wrist = p?.[15 + i]
@@ -95,9 +96,7 @@ function moveArm(a, side, body, p, time, dt) {
   const hand = a.confirmed && Math.abs(time - a.handTime) < 300 && a.point
   const projected =
     visible(elbow, time - a.lastElbow < 140 ? 0.65 : 0.82) && body.project(elbow, side)
-  let guide = null,
-    target = null,
-    measuredElbow = null
+  a.guide = a.measuredElbow = null
   if (
     projected &&
     projected.length() < 2.1 &&
@@ -106,17 +105,27 @@ function moveArm(a, side, body, p, time, dt) {
   ) {
     a.lastElbow = time
     projected.z = 0.12
-    measuredElbow = a.elbowFilter(projected, dt)
-    guide = clearElbow(measuredElbow.clone().applyQuaternion(inverse), side)
+    a.measuredElbow = a.elbowFilter(projected, dt)
+    a.guide = clearElbow(a.measuredElbow.clone().applyQuaternion(inverse), side)
   }
   a.wrist = visible(wrist, 0.72) ? wrist : null
   if (a.wrist) a.wristTime = time
   // For pose-only motion require a credible chain. In particular a lone
   // inferred wrist near the bottom border must never lift a resting arm.
-  a.samples = guide && visible(wrist, 0.84) && wrist.y < 0.965 ? a.samples + 1 : 0
-  if (hand || a.samples >= 3) {
+  a.samples = a.guide && visible(wrist, 0.84) && wrist.y < 0.965 ? a.samples + 1 : 0
+}
+
+// Merge both asynchronous sources on one monotonic clock per arm. A
+// confirmed hand takes precedence even if pose inference runs slowly.
+function moveArm(a, side, body, time) {
+  const dt = MathUtils.clamp(time - a.stepTime, 0, 80)
+  const hand = a.confirmed && time - a.handTime < a.handHold && a.point
+  const { guide, measuredElbow, wrist } = a
+  let target = null
+  if (dt && (hand || (a.samples >= 3 && time - a.wristTime < 180))) {
     const point = body.project(hand || wrist, side)
     if (point && point.length() < 3.8) {
+      const inverse = body.chest.clone().invert()
       const wristGoal = a.wristFilter(point, dt).clone()
       if (hand) {
         wristGoal.z = 1.06 + 0.45 * MathUtils.smoothstep(wristGoal.y, 0.1, 1)
@@ -132,11 +141,12 @@ function moveArm(a, side, body, p, time, dt) {
   }
   if (target) a.lastArm = time
   const relax = time - a.lastArm > 310
-  if (target || relax) {
+  if (dt && (target || relax)) {
     aim(a.localUpper, target?.upperArm ?? guide ?? a.rest.upperArm, dt, !target && !guide)
     aim(a.localLower, target?.lowerArm ?? a.rest.lowerArm, dt, !target)
     clearSleeve(a.localUpper, a.localLower, side)
   }
+  a.stepTime = Math.max(time, a.stepTime)
   a.upperArm.copy(a.localUpper).applyQuaternion(body.chest)
   a.lowerArm.copy(a.localLower).applyQuaternion(body.chest)
   a.hand.copy(a.lowerArm)
@@ -155,11 +165,16 @@ export function skeleton() {
     stamp = time
     const valid = body.update(p, w, dt)
     if (valid) lastGood = time
-    for (let i = 0; i < 2; i++) moveArm(arms[i], i ? -1 : 1, body, valid ? p : null, time, dt)
+    for (let i = 0; i < 2; i++) {
+      const side = i ? -1 : 1
+      observeArm(arms[i], side, body, valid ? p : null, time, dt)
+      moveArm(arms[i], side, body, time)
+    }
   }
   function hands({ hands, time }) {
     if (time <= handsStamp) return
     const dt = MathUtils.clamp(time - handsStamp, 5, 66)
+    const hold = MathUtils.clamp((time - handsStamp) * 1.6, 300, 850)
     handsStamp = time
     const matches = matchHands(hands, arms, time)
     for (const [i, hand] of matches.entries()) {
@@ -190,9 +205,11 @@ export function skeleton() {
             else aim(a.fingers[f][j], target, dt)
           }
         }
-      a.confirmed = time - a.handTime < 600
+      a.handHold = hold
+      a.confirmed = time - a.handTime < Math.max(450, hold)
       a.point = hand.points[0]
       a.handTime = time
+      if (a.confirmed) moveArm(a, i ? -1 : 1, body, time)
     }
   }
   return {

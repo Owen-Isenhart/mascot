@@ -151,10 +151,11 @@ export async function humanoid(loader, bytes) {
         outer.position.copy(head).multiplyScalar(-1)
         outer.position.y -= radius * 0.37
       } else {
-        const scale = (1.47 * s.zoom) / height
+        const zoom = 2.5 * s.deskZoom
+        const scale = (1.47 * zoom) / height
         root.scale.setScalar(scale)
-        root.position.copy(rig.offset).multiplyScalar(0.208 * s.zoom)
-        root.position.y -= (s.zoom - 1) * 0.81
+        root.position.copy(rig.offset).multiplyScalar(0.208 * zoom)
+        root.position.y -= (zoom - 1) * 0.95
         outer.position.copy(origin).multiplyScalar(-1)
       }
       root.updateMatrixWorld(true)
@@ -166,10 +167,11 @@ export async function humanoid(loader, bytes) {
       chains.forEach(({ segments, fingers, palm }, i) => {
         const limb = rig.arms[i]
         for (const [name, rest, key] of segments) aim(name, rest, limb[key])
-        if (palm && rig.time - limb.handTime < 300)
+        if (palm && limb.confirmed && rig.time - limb.handTime < limb.handHold)
           orient(sides[i] + 'Hand', limb.palm.clone().multiply(palm))
         for (const [name, rest, f, j] of fingers) {
-          if (rig.time - limb.handTime < 300) aim(name, rest, limb.fingers[f][j])
+          if (limb.confirmed && rig.time - limb.handTime < limb.handHold)
+            aim(name, rest, limb.fingers[f][j])
           else get(name).quaternion.identity()
         }
       })
