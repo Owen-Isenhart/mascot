@@ -51,12 +51,12 @@ video.muted = true
 video.playsInline = true
 video.disablePictureInPicture = true
 video.disableRemotePlayback = true
-const pending = new OffscreenCanvas(640, 360)
+const pending = new OffscreenCanvas(1280, 720)
 const capture = pending.getContext('2d', { alpha: false })
 const view = stage(canvas),
   tracking = tracker(view, notify, () => {
     dirty = true
-    render(performance.now())
+    if (document.hidden) render(performance.now())
   }),
   obs = obsControls(notify),
   output = bridge(view, $('output'), notify, obs)
@@ -76,6 +76,8 @@ const defaults = {
   x: 0,
   y: 0,
   scale: 1,
+  zoom: 1,
+  fingers: true,
   jacket: '#424958',
   joinStrength: 0.88,
   light: 2.15,
@@ -116,13 +118,14 @@ function range(parent, key, title, min, max, unit = '%') {
       Math.round(s[key] * (unit === '°' ? 180 / Math.PI : 100)) + unit
   })
 }
-range('fit', 'scale', 'Scale', 0.35, 2)
-range('fit', 'y', 'Vertical offset', -0.8, 0.8)
-range('fit', 'joinStrength', 'Collar shadow', 0, 1)
+range('bodyOptions', 'zoom', 'Framing', 0.7, 3)
+range('fitControls', 'scale', 'Scale', 0.35, 2)
+range('fitControls', 'y', 'Vertical offset', -0.8, 0.8)
+range('fitControls', 'joinStrength', 'Collar shadow', 0, 1)
 range('adjust', 'yaw', 'Turn', -Math.PI, Math.PI, '°')
 range('adjust', 'pitch', 'Tilt', -Math.PI, Math.PI, '°')
 range('adjust', 'roll', 'Roll', -Math.PI, Math.PI, '°')
-range('fit', 'x', 'Horizontal offset', -0.8, 0.8)
+range('fitControls', 'x', 'Horizontal offset', -0.8, 0.8)
 range('adjust', 'eyeSize', 'Eye size', 0.05, 0.55)
 range('adjust', 'mouthSize', 'Mouth size', 0.08, 0.7)
 range('adjust', 'softness', 'Edge softness', 0.1, 0.95)
@@ -146,6 +149,10 @@ for (const name of pins) {
   }
 }
 function refresh() {
+  $('preview').classList.toggle('full', !s.floating)
+  $('bodyOptions').hidden = s.floating
+  $('fingers').checked = s.fingers
+  tracking.configure(!s.floating, s.fingers)
   dirty = true
   for (const update of sliders) update()
   for (const key of ['showEyes', 'showBrows', 'showMouth', 'mirror']) $(key).checked = s[key]
@@ -219,7 +226,7 @@ function add(name, model, key = name, custom = false) {
   el.onclick = () => select(entry)
   select(entry)
   view.draw(
-    { ...s, scale: 1.22, y: 0, x: 0, color: '#28292d', backdrop: 1 },
+    { ...s, floating: true, scale: 1.22, y: 0, x: 0, color: '#28292d', backdrop: 1 },
     false,
     false,
     0,
@@ -278,6 +285,15 @@ $('done').onclick = () => {
 }
 $('neutral').onclick = () => {
   s.backdrop = 3
+  refresh()
+}
+$('calibrate').onclick = () => {
+  if (!live) return notify('Start your camera first.')
+  view.calibrate()
+  notify('Neutral expression and position set.')
+}
+$('fingers').onchange = () => {
+  s.fingers = $('fingers').checked
   refresh()
 }
 $('jacket').oninput = (e) => {
@@ -394,8 +410,8 @@ function stop() {
 function cropCamera(context) {
   const w = video.videoWidth,
     h = video.videoHeight,
-    k = Math.max(640 / w, 360 / h)
-  context.drawImage(video, (640 - w * k) / 2, (360 - h * k) / 2, w * k, h * k)
+    k = Math.max(1280 / w, 720 / h)
+  context.drawImage(video, (1280 - w * k) / 2, (720 - h * k) / 2, w * k, h * k)
 }
 // Browsers may suspend animation callbacks when a video call has focus.
 setInterval(() => {
@@ -451,7 +467,13 @@ function render(now) {
     const stream = live && !editing && output.ready(now)
     const active = view.draw(s, live, editing, turn, stream, stream && obs.transparent)
     if (stream) output.send(now)
-    $('status').textContent = editing ? 'Placement' : live ? active : 'Preview'
+    $('status').textContent = editing
+      ? 'Placement'
+      : live
+        ? !s.floating && view.bodyTracked && active !== 'Tracking'
+          ? 'Body tracking'
+          : active
+        : 'Preview'
     $('status').classList.toggle('on', live && !editing && active === 'Tracking')
     dirty = false
     count++

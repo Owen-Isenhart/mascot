@@ -1,7 +1,7 @@
 // The only sampled images are the rendered scene, its depth, and an imported backdrop.
 // No camera texture or dense tracking mask is available in this program.
 varying vec2 uv0;
-uniform sampler2D surface,depthMap,picture;
+uniform sampler2D surface,depthMap,picture,bodyColor,bodyDepth;
 uniform mat4 toLocal;
 uniform vec3 fit,fill;
 uniform vec2 leftPin,rightPin,mouthPin,pictureScale;
@@ -82,5 +82,17 @@ void main(){
    float collar=smoothstep(.53,.97,rel.y)*(1.-smoothstep(.25,.74,abs(rel.x)));
    material*=1.-.48*joinStrength*collar*exp(-max(0.,rel.y-1.)*3.);
  }
- gl_FragColor=vec4(mix(bg,material,obj.a),cutout?obj.a:1.);
+ vec3 rgb=mix(bg,material,obj.a);
+ float alpha=obj.a;
+ if(!floating){
+   vec4 body=texture2D(bodyColor,st);
+   vec3 color=body.rgb/max(body.a,.001);
+   color=mix(12.92*color,1.055*pow(color,vec3(1./2.4))-.055,step(vec3(.0031308),color));
+   float contact=smoothstep(.42,.88,rel.y)*exp(-max(rel.y-.92,0.)*4.)*(1.-smoothstep(.35,.99,abs(rel.x)));
+   color*=1.-.45*joinStrength*contact;
+   bool front=texture2D(bodyDepth,st).r<z;
+   rgb=front?mix(rgb,color,body.a):mix(mix(bg,color,body.a),material,obj.a);
+   alpha=alpha+body.a*(1.-alpha);
+ }
+ gl_FragColor=vec4(rgb,cutout?alpha:1.);
 }

@@ -52,18 +52,28 @@
         <div id="normal">
           <div class="segment">
             <button id="float"><i data-lucide="box"></i>Floating</button
-            ><button id="head"><i data-lucide="user-round"></i>Head</button>
+            ><button id="head"><i data-lucide="user-round"></i>Full body</button>
           </div>
           <section>
             <h3>Face mapping</h3>
             <label>Eyebrows<input type="checkbox" id="showBrows" /></label
             ><label>Eyes<input type="checkbox" id="showEyes" /></label>
             <label>Mouth<input type="checkbox" id="showMouth" /></label>
-            <button class="wide" id="align"><i data-lucide="scan-face"></i>Adjust placement</button>
+            <button id="calibrate" class="wide">Set neutral pose</button
+            ><button class="wide" id="align">
+              <i data-lucide="scan-face"></i>Adjust placement
+            </button>
+          </section>
+          <section id="bodyOptions" hidden>
+            <h3>Body tracking</h3>
+            <label id="coat" hidden>Jacket<input type="color" id="jacket" /></label
+            ><label>Finger tracking<input type="checkbox" id="fingers" /></label>
           </section>
           <section id="fit">
-            <h3>Object fit</h3>
-            <label id="coat" hidden>Jacket<input type="color" id="jacket" /></label>
+            <details>
+              <summary>Head fit</summary>
+              <div id="fitControls"></div>
+            </details>
           </section>
           <section>
             <h3>Background</h3>

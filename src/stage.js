@@ -1,5 +1,6 @@
 import { motion } from './motion'
-import { jacket } from './jacket'
+import { avatar } from './avatar'
+import { skeleton } from './skeleton'
 import { fitSilhouette } from './fit'
 import * as T from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
@@ -57,13 +58,21 @@ export function stage(canvas) {
   // Store display-referred shading for compositing with camera samples.
   const reduced = software ? new T.WebGLRenderTarget(w, h, { depthBuffer: false }) : null
   const output = new T.WebGLRenderTarget(W, H, { depthBuffer: false })
-  const coat = jacket()
+  const coat = avatar()
+  let rig = skeleton()
+  const rest = skeleton()
+  const bodyTarget = new T.WebGLRenderTarget(w, h, {
+    samples: software ? 0 : 4,
+    depthTexture: new T.DepthTexture(w, h),
+  })
   scene.add(coat.group)
   let pose = motion()
   const u = {}
   for (const [k, v] of Object.entries({
     surface: surface.texture,
     depthMap: surface.depthTexture,
+    bodyColor: bodyTarget.texture,
+    bodyDepth: bodyTarget.depthTexture,
     picture: null,
     fit: new T.Vector3(0.5, 0.52, 0.29),
     toLocal: new T.Matrix4(),
@@ -134,12 +143,24 @@ export function stage(canvas) {
       f.set(0.5, 0.525, 0.292)
       root.rotation.set(0, turn, 0)
     }
+    const full = !s.floating && !editing
+    if (full) {
+      const actor = live ? rig : rest
+      const unit = 0.208 * s.zoom
+      const anchor = coat.update(actor, s.jacket)
+      coat.group.position.copy(actor.offset).multiplyScalar(unit)
+      coat.group.position.y += -0.08 - (s.zoom - 1) * 0.81
+      coat.group.scale.setScalar(unit)
+      anchor.multiplyScalar(unit).add(coat.group.position)
+      f.set(0.5 + anchor.x / (2 * A), 0.5 - anchor.y * 0.5, unit * 0.5)
+      root.position.z = anchor.z
+    }
     if (!editing) {
       f.z *= s.scale
       f.x += (s.x * f.z) / A
       f.y += s.y * f.z
     }
-    root.position.set((f.x - 0.5) * 2 * A, 1 - f.y * 2, 0)
+    root.position.set((f.x - 0.5) * 2 * A, 1 - f.y * 2, full ? root.position.z : 0)
     root.scale.setScalar(2 * f.z)
     pivot.rotation.set(s.pitch, s.yaw, s.roll, 'YXZ')
     root.updateMatrixWorld()
@@ -182,12 +203,7 @@ export function stage(canvas) {
     }
     u.gaze.value = tracked ? pose.expression[4] : 0
     u.floating.value = s.floating || editing
-    coat.group.visible = !u.floating.value
-    coat.group.position.copy(root.position)
-    coat.group.position.z = -4.6 * f.z
-    coat.group.scale.copy(root.scale)
-    coat.group.rotation.z = tracked ? T.MathUtils.clamp((pose.torso - f.x) * 1.4, -0.22, 0.22) : 0
-    coat.knit.color.set(s.jacket)
+    coat.group.visible = false
     u.editing.value = editing
     u.mirror.value = live && !editing && s.mirror
     u.backdrop.value = s.backdrop
@@ -197,6 +213,15 @@ export function stage(canvas) {
     gl.setClearColor(0, 0)
     gl.clear()
     gl.render(scene, camera)
+    if (full) {
+      coat.group.visible = true
+      root.visible = false
+      gl.setRenderTarget(bodyTarget)
+      gl.clear()
+      gl.render(scene, camera)
+      root.visible = true
+      coat.group.visible = false
+    }
     gl.setRenderTarget(low || (stream ? output : null))
     gl.render(quad, camera)
     if (low) {
@@ -237,7 +262,21 @@ export function stage(canvas) {
       pose.update(face, time)
     },
     image,
+    skeleton(data) {
+      rig.update(data)
+    },
+    hands(data) {
+      rig.hands(data)
+    },
+    calibrate() {
+      rig.calibrate()
+      pose.blend.calibrate()
+    },
+    get bodyTracked() {
+      return rig.ready
+    },
     reset() {
+      rig = skeleton()
       pose = motion()
     },
     mask({ body, time }) {

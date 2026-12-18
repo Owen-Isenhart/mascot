@@ -1,69 +1,128 @@
+import { faceRegion } from './region.js'
 import Worker from './vision.worker?worker'
+// Each detector owns one frame at a time. Skipping work beats accumulating latency.
+const rates = { face: 0, mask: 105, pose: 32, hands: 48 }
 export function tracker(view, notify, onFrame) {
-  const workers = []
-  let generation = 0
-  function start() {
-    for (const init of ['face', 'mask']) {
-      const w = new Worker()
-      workers.push(w)
-      w.kind = init
-      w.onerror = (e) => {
-        notify('Tracking worker failed: ' + e.message)
-        w.terminate()
-        w.failed = true
+  const workers = new Map()
+  let crop = null,
+    poseTime = 0
+  let running = false,
+    full = false,
+    detail = true,
+    missing = true
+  function sync() {
+    for (const kind in rates) {
+      const needed =
+        running && (kind === 'face' || kind === 'mask' || (full && (kind !== 'hands' || detail)))
+      if (!needed) {
+        workers.get(kind)?.terminate()
+        workers.delete(kind)
+        continue
       }
+      if (workers.has(kind)) continue
+      const w = new Worker()
+      workers.set(kind, w)
+      w.last = -Infinity
+      function fail(error) {
+        notify(kind + ' tracking: ' + error)
+        w.failed = true
+        w.terminate()
+      }
+      w.onerror = (e) => fail(e.message)
       w.onmessage = ({ data }) => {
-        if (data.error) {
-          notify(init + ' tracking: ' + data.error)
-          w.failed = true
+        if (workers.get(kind) !== w) return
+        if (data.error) return fail(data.error)
+        w.ready = true
+        if (data.ready) return
+        w.latency = performance.now() - data.time
+        if (kind === 'face') {
+          if (data.face && w.crop) {
+            data.face.x = w.crop.x + data.face.x * w.crop.size
+            data.face.y = w.crop.y + data.face.y * w.crop.size
+            data.face.radius *= w.crop.size
+          }
+          missing = !data.face
+          view.track(data)
+        }
+        if (kind === 'mask') {
+          view.mask(data)
           return
         }
-        if (!data.ready) {
-          if (data.body) view.mask(data)
-          else {
-            view.track(data)
-            onFrame()
-          }
-          w.latency = performance.now() - data.time
+        if (kind === 'pose') {
+          crop = faceRegion(data.screen)
+          poseTime = data.time
+          view.skeleton(data)
         }
-        w.ready = true
+        if (kind === 'hands') view.hands(data)
+        onFrame()
       }
-      w.postMessage({ init, gpu: !view.software })
+      w.postMessage({ init: kind, gpu: !view.software })
     }
   }
-  function submit(source, time) {
-    for (const w of workers) {
-      if (w.failed || !w.ready) continue
-      w.ready = false
-      const id = generation
-      createImageBitmap(source, {
-        resizeWidth: w.kind === 'face' ? 640 : 320,
-        resizeHeight: w.kind === 'face' ? 360 : 180,
-        resizeQuality: 'low',
-      })
-        .then((frame) => {
-          if (id !== generation) return frame.close()
-          w.postMessage({ time, frame }, [frame])
-        })
-        .catch((e) => {
-          notify(e.message)
-          w.ready = true
-        })
-    }
+  function due(kind, w, time) {
+    const interval = kind === 'mask' && missing ? 46 : rates[kind]
+    return w.ready && !w.failed && time - w.last >= interval
   }
   return {
-    start,
-    submit,
-    ready: () => workers[0]?.ready,
+    configure(body, hands) {
+      if (full !== body || detail !== hands) {
+        full = body
+        detail = hands
+        sync()
+      }
+    },
+    start() {
+      running = true
+      sync()
+    },
     stop() {
-      generation++
-      for (const w of workers.splice(0)) w.terminate()
+      crop = null
+      running = false
+      missing = true
+      sync()
       view.reset()
     },
+    ready() {
+      const time = performance.now()
+      for (const [kind, w] of workers) if (due(kind, w, time)) return true
+      return false
+    },
+    submit(source, time) {
+      for (const [kind, w] of workers) {
+        if (!due(kind, w, time)) continue
+        w.ready = false
+        w.last = time
+        w.crop = kind === 'face' && full && time - poseTime < 500 ? crop : null
+        const roi = w.crop
+          ? [
+              Math.round(w.crop.x * source.width),
+              Math.round(w.crop.y * source.height),
+              Math.round(w.crop.size * source.width),
+              Math.round(w.crop.size * source.height),
+            ]
+          : []
+        const width = kind === 'mask' ? 320 : w.crop ? 512 : 640
+        createImageBitmap(source, ...roi, {
+          resizeWidth: width,
+          resizeHeight: (width * 9) / 16,
+          resizeQuality: 'low',
+        })
+          .then((frame) => {
+            if (workers.get(kind) !== w) return frame.close()
+            w.postMessage({ time, frame }, [frame])
+          })
+          .catch((e) => {
+            notify(e.message)
+            w.ready = true
+          })
+      }
+    },
     stats: () =>
-      workers
-        .map((w) => w.kind + ' ' + (w.latency ? Math.round(w.latency) + ' ms' : '…'))
-        .join(' · '),
+      Array.from(
+        workers,
+        ([k, w]) =>
+          k + ' ' + (w.failed ? 'unavailable' : w.latency ? Math.round(w.latency) + ' ms' : '…'),
+      ).join(' · '),
   }
 }
 export function bridge(view, button, notify, obs) {

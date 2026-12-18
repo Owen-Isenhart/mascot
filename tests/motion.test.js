@@ -59,7 +59,7 @@ test('hair alone locates head, ignores noise and never returns dense camera data
 test('renderer only accepts scene buffers and imported image textures', () => {
   const shader = readFileSync('src/composite.glsl', 'utf8')
   assert.deepEqual(shader.match(/uniform sampler2D[^;]+/g), [
-    'uniform sampler2D surface,depthMap,picture',
+    'uniform sampler2D surface,depthMap,picture,bodyColor,bodyDepth',
   ])
   assert.doesNotMatch(
     readFileSync('src/stage.js', 'utf8'),
