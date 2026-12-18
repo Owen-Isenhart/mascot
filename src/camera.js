@@ -1,5 +1,5 @@
 import Worker from './vision.worker?worker'
-export function tracker(view,notify){
+export function tracker(view,notify,onFrame){
  const workers=[]
  let generation=0
  function start(){
@@ -11,8 +11,8 @@ export function tracker(view,notify){
  w.onmessage=({data})=>{
  if(data.error){notify(init+' tracking: '+data.error);w.failed=true;return}
  if(!data.ready){
- if(data.mask)view.mask(data.mask)
- else view.track(data)
+ if(data.mask)view.mask(data)
+ else {view.track(data);onFrame()}
  w.latency=performance.now()-data.time
  }
  w.ready=true
@@ -25,13 +25,13 @@ export function tracker(view,notify){
  if(w.failed||!w.ready||(w.kind==='mask'&&!mask))continue
  w.ready=false
  const id=generation
- createImageBitmap(source,{resizeWidth:640,resizeHeight:360,resizeQuality:'low'}).then(frame=>{
+ createImageBitmap(source,{resizeWidth:w.kind==="face"?640:320,resizeHeight:w.kind==="face"?360:180,resizeQuality:'low'}).then(frame=>{
  if(id!==generation)return frame.close()
  w.postMessage({time,frame},[frame])
  }).catch(e=>{notify(e.message);w.ready=true})
  }
  }
- return {start,submit,stop(){generation++;for(const w of workers.splice(0))w.terminate();view.reset()},stats:()=>workers.map(w=>w.kind+' '+(w.latency?Math.round(w.latency)+' ms':'…')).join(' · ')}
+ return {start,submit,ready:()=>workers[0]?.ready,stop(){generation++;for(const w of workers.splice(0))w.terminate();view.reset()},stats:()=>workers.map(w=>w.kind+' '+(w.latency?Math.round(w.latency)+' ms':'…')).join(' · ')}
 }
 export function bridge(view,button,notify){
  let socket,waiting=false,reading=false,last=0

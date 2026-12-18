@@ -13,7 +13,11 @@ function notify(message){
 const source=document.createElement('canvas')
 source.width=1280;source.height=720
 const ctx=source.getContext('2d',{alpha:false})
-const view=stage(canvas,source),tracking=tracker(view,notify),output=bridge(view,$('output'),notify)
+const pending=source.cloneNode(),capture=pending.getContext('2d',{alpha:false})
+const view=stage(canvas,source),tracking=tracker(view,notify,()=>{
+ ctx.drawImage(pending,0,0)
+ dirty=true
+}),output=bridge(view,$('output'),notify)
 let live=false,editing=false,turn=0,dirty=true,current,frameId,captureTimer
 const defaults={leftPin:[-.3,-.03],rightPin:[.3,-.03],mouthPin:[0,.29],eyeSize:.255,mouthSize:.36,softness:.48,x:0,y:0,scale:1,joinStrength:.88,light:2.15,pitch:0,yaw:0,showEyes:true,showMouth:true}
 const s={floating:true,backdrop:3,color:'#a4dbc5',mirror:true}
@@ -169,11 +173,12 @@ function stop(){
 }
 function frame(now){
  if(!live)return
- const w=video.videoWidth,h=video.videoHeight,k=Math.max(1280/w,720/h)
- ctx.drawImage(video,(1280-w*k)/2,(720-h*k)/2,w*k,h*k)
- tracking.submit(source,performance.now(),!s.floating||s.backdrop===0)
- dirty=true
  frameId=video.requestVideoFrameCallback(frame)
+ if(!tracking.ready())return
+ const w=video.videoWidth,h=video.videoHeight,k=Math.max(1280/w,720/h)
+ capture.drawImage(video,(1280-w*k)/2,(720-h*k)/2,w*k,h*k)
+ tracking.submit(pending,performance.now(),!s.floating||s.backdrop===0)
+
 }
 async function start(){
  $('start').disabled=true

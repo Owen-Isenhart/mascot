@@ -20,7 +20,7 @@ export function stage(canvas,video){
  const output=new T.WebGLRenderTarget(W,H,{depthBuffer:false})
  const feed=new T.CanvasTexture(video)
  feed.generateMipmaps=false;feed.minFilter=T.LinearFilter
- const labels=new T.DataTexture(new Uint8Array(256*256*4),256,256)
+ const labels=new T.DataTexture(new Uint8Array(320*180*4),320,180)
  labels.magFilter=labels.minFilter=T.LinearFilter
  const u={}
  for(const [k,v] of Object.entries({surface:surface.texture,depthMap:surface.depthTexture,feed,labels,picture:null,clean:null,fit:new T.Vector3(.5,.52,.29),toLocal:new T.Matrix4(),pictureScale:vec(1,1),fill:new T.Color(),eyesL:new T.Vector4(),eyesR:new T.Vector4(),lips:new T.Vector4(),roll:0,tracked:false,live:false,hasMask:false,hasPlate:false,editing:false,mirror:false,floating:true,showEyes:true,showMouth:true,softness:.46,eyeSize:.26,mouthSize:.34,backdrop:0,leftPin:vec(),rightPin:vec(),mouthPin:vec(),joinStrength:1}))u[k]={value:v}
@@ -74,5 +74,7 @@ export function stage(canvas,video){
  if(stream){gl.setRenderTarget(null);gl.render(copy,camera)}
  return tracked
  }
- return {pivot,draw,track,image,reset(){pose=null;u.hasMask.value=false;image('clean',null)},mask(data){labels.image.data=data;labels.needsUpdate=true;u.hasMask.value=true},read:buf=>gl.readRenderTargetPixelsAsync(output,0,0,W,H,buf)}
+ return {pivot,draw,track,image,reset(){pose=null;u.hasMask.value=false;image('clean',null)},mask({mask,width,height}){
+ if(labels.image.width!==width||labels.image.height!==height)labels.dispose()
+ labels.image={data:mask,width,height};labels.needsUpdate=true;u.hasMask.value=true},read:buf=>gl.readRenderTargetPixelsAsync(output,0,0,W,H,buf)}
 }

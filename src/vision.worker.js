@@ -12,16 +12,17 @@ self.onmessage=async({data:{init,frame,time}})=>{
  self.postMessage({ready:true})
  }else if(segment){
  // Background, hair, body skin, face skin, clothing, accessories.
- task.segmentForVideo(frame,time,{outputWidth:256,outputHeight:256},({confidenceMasks:m})=>{
- const mask=new Uint8Array(256*256*4)
+ task.segmentForVideo(frame,time,({confidenceMasks:m})=>{
+ const {width,height}=m[0]
+ const mask=new Uint8Array(width*height*4)
  const planes=m.map(p=>p.getAsFloat32Array())
- for(let i=0;i<65536;i++){
+ for(let i=0;i<width*height;i++){
  mask[i*4]=255*(1-planes[0][i])
  mask[i*4+1]=255*Math.min(1,planes[1][i]+planes[3][i])
  mask[i*4+2]=255*planes[2][i]
  mask[i*4+3]=255
  }
- self.postMessage({mask,time},[mask.buffer])
+ self.postMessage({mask,time,width,height},[mask.buffer])
  })
  }else{
  const r=task.detectForVideo(frame,time)
