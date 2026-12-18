@@ -55,7 +55,7 @@ export function stage(canvas) {
     depthTexture: new T.DepthTexture(w, h),
     minFilter: T.LinearFilter,
   })
-  // Store display-referred shading for compositing with camera samples.
+  // On software renderers, upscale only the final composited image.
   const reduced = software ? new T.WebGLRenderTarget(w, h, { depthBuffer: false }) : null
   const output = new T.WebGLRenderTarget(W, H, { depthBuffer: false })
   const coat = avatar()
@@ -87,6 +87,7 @@ export function stage(canvas) {
     showBrows: true,
     features: true,
     cutout: false,
+    humanoid: false,
     editing: false,
     mirror: false,
     floating: true,
@@ -143,7 +144,9 @@ export function stage(canvas) {
       f.set(0.5, 0.525, 0.292)
       root.rotation.set(0, turn, 0)
     }
-    const full = !s.floating && !editing
+    const vrm = pivot.children[0]?.performer
+    u.humanoid.value = !!vrm
+    const full = !s.floating && !editing && !vrm
     if (full) {
       const actor = live ? rig : rest
       const unit = 0.208 * s.zoom
@@ -179,8 +182,17 @@ export function stage(canvas) {
     ])
       u[name].value = s[name]
     for (const name of ['leftPin', 'rightPin', 'mouthPin']) u[name].value.fromArray(s[name])
+    vrm?.update(
+      live && !s.floating ? rig : rest,
+      tracked ? pose : null,
+      s,
+      root,
+      pivot,
+      f,
+      root.quaternion.clone(),
+    )
     u.cutout.value = cutout
-    u.features.value = !live || pose.features
+    u.features.value = !vrm && (!live || pose.features)
     const c = pose.blend.values
     u.showBrows.value = s.showBrows
     if (tracked) {
@@ -264,6 +276,7 @@ export function stage(canvas) {
     image,
     skeleton(data) {
       rig.update(data)
+      pose.profile(data)
     },
     hands(data) {
       rig.hands(data)

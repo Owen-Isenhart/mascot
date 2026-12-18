@@ -9,7 +9,7 @@ uniform float eyeSize,mouthSize,softness,joinStrength,gaze;
 uniform vec4 expression,brows,emotion,articulation;
 uniform vec2 detail;
 uniform bool showBrows;
-uniform bool cutout,features,showEyes,showMouth,mirror,floating,editing;
+uniform bool humanoid,cutout,features,showEyes,showMouth,mirror,floating,editing;
 uniform int backdrop;
 const vec2 aspect=vec2(1.77777778,1.);
 const vec3 ink=vec3(.095,.067,.069);
@@ -68,6 +68,7 @@ void main(){
  if(floating)bg*=1.-.17*exp(-pow(rel.x*1.85,2.)-pow((rel.y-1.19)*10.,2.));
  float z=texture2D(depthMap,st).r;
  vec3 local=(toLocal*vec4(vec3(st,z)*2.-1.,1.)).xyz;
+ if(humanoid&&floating&&local.y<-.68)obj=vec4(0.);
  vec3 linear=obj.rgb/max(obj.a,.001);
  vec3 material=mix(12.92*linear,1.055*pow(linear,vec3(1./2.4))-.055,step(vec3(.0031308),linear));
  vec2 pos=vec2(local.x,-local.y);
@@ -78,13 +79,13 @@ void main(){
    }
    if(showMouth)material=mouth(material,pos);
  }
- if(!floating){
+ if(!floating&&!humanoid){
    float collar=smoothstep(.53,.97,rel.y)*(1.-smoothstep(.25,.74,abs(rel.x)));
    material*=1.-.48*joinStrength*collar*exp(-max(0.,rel.y-1.)*3.);
  }
  vec3 rgb=mix(bg,material,obj.a);
  float alpha=obj.a;
- if(!floating){
+ if(!floating&&!humanoid){
    vec4 body=texture2D(bodyColor,st);
    vec3 color=body.rgb/max(body.a,.001);
    color=mix(12.92*color,1.055*pow(color,vec3(1./2.4))-.055,step(vec3(.0031308),color));

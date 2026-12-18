@@ -168,7 +168,10 @@ function refresh() {
   document
     .querySelectorAll('.backgrounds button')
     .forEach((el) => el.classList.toggle('selected', el.id === selected))
-  $('coat').hidden = s.floating
+  const vrm = !!current?.model.performer
+  $('coat').hidden = s.floating || vrm
+  $('align').hidden = vrm
+  $('fit').hidden = vrm && !s.floating
   $('jacket').value = s.jacket
   for (const name of pins) {
     const [x, y] = s[name]
@@ -202,7 +205,12 @@ function select(entry, reset = false) {
   $('name').textContent = entry.name
   view.pivot.clear()
   view.pivot.add(entry.model)
-  if (entry.custom && !entry.fit) entry.fit = view.autoFit()
+  if (entry.model.performer) {
+    editing = false
+    s.floating = false
+    obs.setLive(live)
+  }
+  if (entry.custom && !entry.model.performer && !entry.fit) entry.fit = view.autoFit()
   Object.assign(
     s,
     structuredClone(defaults),

@@ -137,6 +137,15 @@ export function motion() {
     outline = candidate ? { ...candidate, time } : null
     if (data.torso != null) torso += 0.3 * (data.torso - torso)
   }
+  let coarse = null
+  // Ear-to-nose direction supplies a second view of yaw when the face is too
+  // small or oblique. Never use this estimate to move the body.
+  function profile({ world: w, screen: p, time }) {
+    if (![0, 7, 8].every((i) => w?.[i] && p?.[i]?.visibility > 0.55)) return
+    const x = w[0].x - (w[7].x + w[8].x) * 0.5
+    const z = (w[7].z + w[8].z) * 0.5 - w[0].z
+    if (Math.hypot(x, z) > 0.035) coarse = { yaw: Math.atan2(x, z), time }
+  }
   function update(face, time) {
     const dt = clamp(time - last, 1, 100)
     const step = Math.min(dt, 50)
@@ -179,6 +188,8 @@ export function motion() {
       return
     }
     if (lost === null) lost = time
+    const secondary = coarse && time - coarse.time < 450 ? coarse : null
+    if (secondary && !seen) seen = true
     if (head) {
       const goal = new Vector3(head.x, head.y, head.radius)
       // Hair volume is a noisy size estimate. Keep the calibrated scale on short losses.
@@ -196,13 +207,14 @@ export function motion() {
     const phase = clamp((elapsed - 30) / 660)
     const ease = phase * phase * (3 - 2 * phase)
     const projected = turn + velocity * 130 * (1 - Math.exp(-elapsed / 130))
-    const side = Math.abs(turn) > 0.48 ? direction * 1.6 : turn
+    const side = secondary ? secondary.yaw : Math.abs(turn) > 0.48 ? direction * 1.6 : turn
+    if (secondary && Math.abs(side) > 0.35 && Math.abs(side) < 2.8) direction = Math.sign(side)
     const destination = side + (direction * 3.05 - side) * rear
     const yaw = lookingUp ? turn : projected + (destination - projected) * ease
     const pitch = lookingUp
       ? tilt + ease * (Math.sign(tilt) * 1.43 - tilt)
       : tilt * (1 - rear * ease)
-    if (head || elapsed < 650) {
+    if (head || secondary || elapsed < 650) {
       const target = new Quaternion().setFromEuler(new Euler(pitch, yaw, bank * (1 - ease), 'YXZ'))
       rotation.slerp(
         target,
@@ -219,6 +231,7 @@ export function motion() {
     rotation,
     expression,
     body,
+    profile,
     update,
     get torso() {
       return torso

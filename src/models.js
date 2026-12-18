@@ -97,18 +97,15 @@ export async function parse(file) {
   const ext = file.name.split('.').pop().toLowerCase()
   const bytes = await file.arrayBuffer()
   let model
-  if (['glb', 'gltf'].includes(ext)) {
+  if (['glb', 'gltf', 'vrm'].includes(ext)) {
     const manager = new T.LoadingManager()
     manager.setURLModifier((url) => {
       if (!/^(blob:|data:)/.test(url)) throw Error('Embed textures and buffers in a single GLB')
       return url
     })
-    model = (
-      await new GLTFLoader(manager)
-        .setDRACOLoader(draco)
-        .setMeshoptDecoder(MeshoptDecoder)
-        .parseAsync(bytes, '')
-    ).scene
+    const loader = new GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder)
+    if (ext === 'vrm') return (await import('./vrm.js')).humanoid(loader, bytes)
+    model = (await loader.parseAsync(bytes, '')).scene
   } else if (ext === 'obj') model = new OBJLoader().parse(new TextDecoder().decode(bytes))
   else if (['stl', 'ply'].includes(ext)) {
     const geo = (ext === 'ply' ? new PLYLoader() : new STLLoader()).parse(bytes)
@@ -117,7 +114,7 @@ export async function parse(file) {
       geo,
       mat(geo.attributes.color ? 0xffffff : 0xabb5c9, { vertexColors: !!geo.attributes.color }),
     )
-  } else throw Error('Choose GLB, embedded glTF, OBJ, PLY or STL')
+  } else throw Error('Choose VRM 1.0, GLB, embedded glTF, OBJ, PLY or STL')
   let count = 0
   model.traverse((o) => {
     if (o.isLight || o.isCamera) o.visible = false

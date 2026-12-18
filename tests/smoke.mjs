@@ -126,7 +126,7 @@ try {
     window.originalDraw = proto.drawImage
     proto.drawImage = function () {
       this.fillStyle = '#ff00ff'
-      this.fillRect(0, 0, 640, 360)
+      this.fillRect(0, 0, this.canvas.width, this.canvas.height)
     }
   })
   await p.waitForFunction(() => document.querySelector('#status').textContent === 'Holding pose')
