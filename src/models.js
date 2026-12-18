@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {STLLoader} from 'three/addons/loaders/STLLoader.js'
 import {OBJLoader} from 'three/addons/loaders/OBJLoader.js'
@@ -56,6 +57,7 @@ export function make(name){
  const g=new T.Group();presets[name](g);return g
 }
 // Imported files may contain arbitrary URI references. Only embedded data is supported.
+const draco=new DRACOLoader().setDecoderPath('/runtime/').setWorkerLimit(2)
 export async function parse(file){
  const ext=file.name.split('.').pop().toLowerCase()
  const bytes=await file.arrayBuffer()
@@ -63,7 +65,7 @@ export async function parse(file){
  if(['glb','gltf'].includes(ext)){
  const manager=new T.LoadingManager()
  manager.setURLModifier(url=>{if(!/^(blob:|data:)/.test(url))throw Error('Embed textures and buffers in a single GLB');return url})
- model=(await new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes,'')).scene
+ model=(await new GLTFLoader(manager).setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes,'')).scene
  }else if(ext==='obj')model=new OBJLoader().parse(new TextDecoder().decode(bytes))
  else if(['stl','ply'].includes(ext)){
  const geo=(ext==='ply'?new PLYLoader():new STLLoader()).parse(bytes)

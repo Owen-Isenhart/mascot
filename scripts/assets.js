@@ -15,3 +15,7 @@ for(const [path,hash] of [
  if(!valid())execFileSync('curl',['--retry','3','-fsSL','https://storage.googleapis.com/mediapipe-models/'+path,'-o',file],{stdio:'inherit'})
  if(!valid())throw Error('Model checksum failed for '+file)
 }
+
+for(const file of ['draco_decoder.wasm','draco_wasm_wrapper.js','draco_decoder.js']){
+ copyFileSync('node_modules/three/examples/jsm/libs/draco/gltf/'+file,dir+file)
+}

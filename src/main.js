@@ -78,11 +78,12 @@ function refresh(){
  if(current) localStorage.setItem('fit:'+current.key,JSON.stringify(Object.fromEntries(Object.keys(defaults).map(k=>[k,s[k]]))))
 }
 function select(entry,reset=false){
- if(current&&current!==entry&&current.custom){view.pivot.clear()}
+
  current?.el.classList.remove('selected')
  current=entry;entry.el.classList.add('selected');$('name').textContent=entry.name
- Object.assign(s,structuredClone(defaults),entry.name==='Morel'?{leftPin:[-.26,.17],rightPin:[.26,.17],mouthPin:[0,.44]}:{},reset?{}:JSON.parse(localStorage.getItem('fit:'+entry.key)||'{}'))
  view.pivot.clear();view.pivot.add(entry.model)
+ if(entry.custom&&!entry.fit)entry.fit=view.autoFit()
+ Object.assign(s,structuredClone(defaults),entry.fit,entry.name==='Morel'?{leftPin:[-.26,.17],rightPin:[.26,.17],mouthPin:[0,.44]}:{},reset?{}:JSON.parse(localStorage.getItem('fit:'+entry.key)||'{}'))
  turn=0;refresh()
 }
 function add(name,model,key=name,custom=false){
@@ -203,7 +204,7 @@ function tick(now){
  dirty=false;count++
  }
  if(now-last>1000){
- $('stats').textContent=live?'720p · '+Math.round(count*1000/(now-last))+' fps · '+tracking.stats():'1280 × 720 · 30 fps target'
+ $('stats').textContent=live?(view.software?'360p software · ':'720p · ')+Math.round(count*1000/(now-last))+' fps · '+tracking.stats():'1280 × 720 · 30 fps target'
  count=0;last=now
  }
  requestAnimationFrame(tick)

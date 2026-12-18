@@ -1,6 +1,7 @@
 varying vec2 uv0;
 uniform sampler2D surface, depthMap, feed, picture, labels, clean;
 uniform mat4 toLocal;
+uniform vec2 leftRing[16],rightRing[16],lipRing[16];
 uniform vec4 eyesL, eyesR, lips;
 uniform vec3 fit, fill;
 uniform vec2 leftPin,rightPin,mouthPin, pictureScale;
@@ -13,10 +14,10 @@ vec3 maskAt(vec2 p){return texture2D(labels,p).rgb;}
 vec3 background(vec2 p){
  if(backdrop==2)return texture2D(picture,(vec2(p.x,1.-p.y)-.5)*pictureScale+.5).rgb;
  if(backdrop==1)return fill;
- if(hasPlate)return texture2D(clean,vec2(p.x,1.-p.y)).rgb;
+ if(hasPlate&&backdrop==0)return texture2D(clean,vec2(p.x,1.-p.y)).rgb;
  return vec3(.85,.837,.806)+.095*(.55-length((p-.5)*vec2(1.04,1.1)))+.034*(.5-p.y);
 }
-vec3 feature(vec3 base,vec2 pos,vec2 pin,vec4 source,float span,bool eye){
+vec3 feature(vec3 base,vec2 pos,vec2 pin,vec4 source,float span,bool eye,vec2 ring[16]){
  vec2 d=pos-pin;
  if(!tracked){
  if(editing)return base;
@@ -26,14 +27,30 @@ vec3 feature(vec3 base,vec2 pos,vec2 pin,vec4 source,float span,bool eye){
  }
  float h=span*source.w/source.z;
  vec2 q=d/vec2(span,h);
- float weight=1.-smoothstep(1.-softness,1.,length(q));
+ if(max(abs(q.x),abs(q.y))>=1.)return base;
  vec2 offset=q*source.zw;
  float c=cos(roll),s=sin(roll);
  vec2 samplePos=source.xy+mat2(c,s,-s,c)*offset/aspect;
+ // Distance to the tracked feature boundary, including closed eyelids.
+ vec2 point=samplePos*aspect;
+ float nearest=1.;
+ bool inside=false;
+ vec2 prev=ring[15];
+ for(int i=0;i<16;i++){
+   vec2 edge=ring[i]-prev;
+   vec2 delta=point-prev;
+   vec2 residual=delta-edge*clamp(dot(delta,edge)/max(dot(edge,edge),1e-10),0.,1.);
+   nearest=min(nearest,dot(residual,residual));
+   if((prev.y>point.y)!=(ring[i].y>point.y)){
+     if(delta.x<edge.x*delta.y/edge.y)inside=!inside;
+   }
+   prev=ring[i];
+ }
+ float edgeDistance=inside?0.:sqrt(nearest)/source.z;
+ float rim=smoothstep(eye?.056:.018,(eye?.14:.066)+softness*.24,edgeDistance);
+ float weight=(1.-rim)*(1.-smoothstep(.85,1.,max(abs(q.x),abs(q.y))));
  vec3 color=cameraAt(samplePos);
- // Preserve the central iris and teeth, tint surrounding skin toward the material.
- float rim=smoothstep(.42,1.,length(q));
- color=mix(color,color*1.25*base,rim*.85);
+ color=mix(color,base*(.5+dot(color,vec3(.21,.72,.07))),rim*.85);
  return mix(base,color,weight);
 }
 void main(){
@@ -46,18 +63,28 @@ void main(){
  if(live){
  vec3 raw=cameraAt(p);
  vec3 m=hasMask?maskAt(p):vec3(1.,0.,0.);
- float person=smoothstep(.17,.84,m.r);
+
  if(floating||!tracked){
  if(backdrop==0&&hasPlate)bg=mix(raw,bg,smoothstep(.015,.32,m.r));
  }else{
- if(backdrop==0)bg=raw;
- else bg=mix(bg,raw,person);
- if(tracked){
- // Remove hair and face outside the mesh when a replacement background is available.
- float head=smoothstep(.23,.81,m.g)*(1.-smoothstep(.95,1.42,rel.y));
- if(backdrop!=0||hasPlate)bg=mix(bg,background(p),head);
- float contact=exp(-max(0.,rel.y-.72)*5.)*(1.-smoothstep(.28,.79,abs(rel.x)))*smoothstep(.5,.88,rel.y);
- bg*=1.-.46*joinStrength*contact;
+ // Threshold body confidence after subtracting hair and face. This avoids
+ // leaving an outline where the person and head mattes overlap.
+ float headZone=1.-smoothstep(.94,1.38,rel.y);
+ float body=smoothstep(.16,.83,max(0.,m.r-m.g*headZone));
+ if(backdrop==0){
+   bg=raw;
+   if(hasPlate)bg=mix(raw,background(p),smoothstep(.035,.44,m.g)*headZone);
+ }else bg=mix(bg,raw,body);
+ if(rel.y>.38&&abs(rel.x)<.85){
+   // Approximate ambient occlusion from the actual silhouette above the neck.
+   vec2 st=vec2(p.x,1.-p.y);
+   float contact=0.;
+   for(int i=1;i<=5;i++){
+     float stepY=float(i)*.056*fit.z;
+     contact+=texture2D(surface,st+vec2(0.,stepY)).a*(6.-float(i))/15.;
+   }
+   float center=1.-smoothstep(.32,.83,abs(rel.x));
+   bg*=1.-.48*joinStrength*contact*center*body*smoothstep(.43,.86,rel.y);
  }
  }
  }
@@ -67,21 +94,24 @@ void main(){
  vec3 local=(toLocal*vec4(vec3(p.x,1.-p.y,z)*2.-1.,1.)).xyz;
  vec3 linear=obj.rgb/max(obj.a,.001); vec3 material=mix(12.92*linear,1.055*pow(linear,vec3(1./2.4))-.055,step(vec3(.0031308),linear));
  vec2 pos=vec2(local.x,-local.y);
- if(local.z>-.04){
+ if(local.z>-.95){
  if(showEyes||editing){
- material=feature(material,pos,leftPin,eyesL,eyeSize,true);
- material=feature(material,pos,rightPin,eyesR,eyeSize,true);
+ material=feature(material,pos,leftPin,eyesL,eyeSize,true,leftRing);
+ material=feature(material,pos,rightPin,eyesR,eyeSize,true,rightRing);
  }
- if(showMouth||editing)material=feature(material,pos,mouthPin,lips,mouthSize,false);
+ if(showMouth||editing)material=feature(material,pos,mouthPin,lips,mouthSize,false,lipRing);
  }
  float alpha=obj.a;
  if(tracked&&!floating&&joinStrength>0.){
  // Feather onto skin only, with warm reflected light across the lower material.
- float skin=hasMask?smoothstep(.06,.77,maskAt(p).b):0.;
+ vec2 delta=vec2(.013,.024)*fit.z;
+ float skin=hasMask?smoothstep(.08,.75,
+ (maskAt(p).b*2.+maskAt(p+delta).b+maskAt(p-delta).b+
+ maskAt(p+vec2(-delta.x,delta.y)).b+maskAt(p+vec2(delta.x,-delta.y)).b)/6.):0.;
  float center=1.-smoothstep(.25,.57,abs(rel.x));
- float seam=center*joinStrength*smoothstep(.56,1.03,rel.y);
- vec3 neck=cameraAt(fit.xy+vec2(0.,1.08*fit.z));
- material=mix(material,neck,.28*seam);
+ float seam=center*joinStrength*smoothstep(.61,.96,rel.y);
+ vec3 neck=cameraAt(vec2(p.x,fit.y+1.01*fit.z));
+ material=mix(material,neck,.35*seam*skin);
  alpha*=1.-skin*seam;
  }
  rgb=mix(bg,material,alpha);
