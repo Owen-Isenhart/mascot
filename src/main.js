@@ -83,6 +83,7 @@ const defaults = {
   yaw: 0,
   roll: 0,
   showEyes: true,
+  showBrows: true,
   showMouth: true,
 }
 const s = { floating: true, backdrop: 3, color: '#a4dbc5', mirror: true }
@@ -147,7 +148,7 @@ for (const name of pins) {
 function refresh() {
   dirty = true
   for (const update of sliders) update()
-  for (const key of ['showEyes', 'showMouth', 'mirror']) $(key).checked = s[key]
+  for (const key of ['showEyes', 'showBrows', 'showMouth', 'mirror']) $(key).checked = s[key]
   $('float').classList.toggle('selected', s.floating)
   $('head').classList.toggle('selected', !s.floating)
   $('color').value = s.color
@@ -258,7 +259,7 @@ $('head').onclick = () => {
 
   refresh()
 }
-for (const key of ['mirror', 'showEyes', 'showMouth'])
+for (const key of ['mirror', 'showEyes', 'showBrows', 'showMouth'])
   $(key).onchange = () => {
     s[key] = $(key).checked
     refresh()

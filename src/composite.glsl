@@ -6,7 +6,9 @@ uniform mat4 toLocal;
 uniform vec3 fit,fill;
 uniform vec2 leftPin,rightPin,mouthPin,pictureScale;
 uniform float eyeSize,mouthSize,softness,joinStrength,gaze;
-uniform vec4 expression;
+uniform vec4 expression,brows,emotion,articulation;
+uniform vec2 detail;
+uniform bool showBrows;
 uniform bool cutout,features,showEyes,showMouth,mirror,floating,editing;
 uniform int backdrop;
 const vec2 aspect=vec2(1.77777778,1.);
@@ -21,23 +23,41 @@ float stroke(float d){
  float width=max(.001, fwidth(d)*.6+softness*.003);
  return 1.-smoothstep(-width,width,d);
 }
-vec3 eye(vec3 base,vec2 pos,vec2 pin,float lid){
+vec3 eye(vec3 base,vec2 pos,vec2 pin,float lid,float side,vec2 brow){
  vec2 q=(pos-pin)/eyeSize;
- float h=mix(.048,.35,lid);
- float d=length(vec2(max(abs(q.x)-.21*(1.-lid),0.),q.y*.22/h))-.22;
- vec3 iris=mix(ink,vec3(1.),.88*stroke(length(q-vec2(-.065+.11*gaze,-.125*lid))-.063*lid));
+ vec2 b=q;
+ b.x*=side;
+ b.y+=.64+.38*mix(brow.x,brow.y,clamp(b.x+.5,0.,1.))-.48*b.x*b.x;
+ float eyebrow=length(vec2(max(abs(b.x)-.34,0.),b.y))-.054;
+ if(showBrows)base=mix(base,ink,stroke(eyebrow*eyeSize));
+ if(!showEyes)return base;
+ float smile=side>0.?emotion.y:emotion.x;
+ q.x-=.105*gaze;
+ q.y-=detail.x*.14;
+ q.y-=.65*q.x*q.x*(1.-lid);
+ float h=mix(.04,.36,lid)*(1.-.19*smile);
+ float d=length(vec2(max(abs(q.x)-.22*(1.-lid),0.),q.y*.235/h))-.235;
+ vec3 iris=mix(ink,vec3(.23,.14,.085),smoothstep(.0,.36,q.y));
+ float glint=length(q-vec2(-.065,-.125*lid))-.066*lid;
+ iris=mix(iris,vec3(1.),.92*stroke(glint*eyeSize));
  return mix(base,iris,stroke(d*eyeSize));
 }
 vec3 mouth(vec3 base,vec2 pos){
  vec2 q=(pos-mouthPin)/mouthSize;
- float jaw=expression.z;
- float width=.34+.115*expression.w;
- float curve=.09*(q.x*q.x/(width*width)-.35);
- float y=q.y+curve*(1.-jaw);
- float h=.041+.38*jaw;
- float d=length(vec2(q.x/width,y/h))-1.;
- float tongue=stroke((length((q-vec2(0.,h*1.04))/vec2(width*.78,h*.58))-1.)*.1)*jaw;
- return mix(base,mix(ink,vec3(.92,.38,.4),tongue),stroke(d*mouthSize*h));
+ float jaw=expression.z, roundness=articulation.x;
+ q.x-=.21*articulation.y;
+ float smile=mix(emotion.x,emotion.y,smoothstep(-.28,.28,q.x));
+ float frown=mix(emotion.z,emotion.w,smoothstep(-.28,.28,q.x));
+ float w=max(.17,.34+.14*expression.w+.1*smile-.18*roundness);
+ float x=q.x/w;
+ float bend=.035+.22*smile-.26*frown;
+ float y=q.y+bend*(min(1.,x*x)-.32)-jaw*.086;
+ float h=max(.026,.043+.35*jaw+.06*roundness-.032*articulation.z);
+ float d=length(vec2(x,y/h))-1.;
+ float tongue=stroke((length((vec2(q.x,y)-vec2(0.,h*1.03))/vec2(w*.8,h*.6))-1.)*.07)*smoothstep(.04,.4,jaw);
+ float teeth=stroke((y+h*(.63-.27*articulation.w))*.3)*smoothstep(.08,.4,jaw+smile*.26)*(1.-roundness);
+ vec3 inside=mix(mix(ink,vec3(.95,.4,.46),tongue),vec3(1.,.965,.925),teeth);
+ return mix(base,inside,stroke(d*mouthSize*h));
 }
 void main(){
  vec2 p=uv0;if(mirror)p.x=1.-p.x;
@@ -52,9 +72,9 @@ void main(){
  vec3 material=mix(12.92*linear,1.055*pow(linear,vec3(1./2.4))-.055,step(vec3(.0031308),linear));
  vec2 pos=vec2(local.x,-local.y);
  if(features&&!editing&&local.z>-.95&&length(local)<1.8){
-   if(showEyes){
-     material=eye(material,pos,leftPin,expression.x);
-     material=eye(material,pos,rightPin,expression.y);
+   if(showEyes||showBrows){
+     material=eye(material,pos,leftPin,expression.x,-1.,brows.xy);
+     material=eye(material,pos,rightPin,expression.y,1.,brows.zw);
    }
    if(showMouth)material=mouth(material,pos);
  }

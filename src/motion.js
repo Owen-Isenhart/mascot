@@ -1,3 +1,4 @@
+import { expressionFilter } from './expression.js'
 import { Euler, Matrix4, Quaternion, Vector3 } from 'three'
 
 const aspect = 16 / 9
@@ -101,6 +102,10 @@ export function motion() {
   const center = new Vector3(0.5, 0.525, 0.292),
     rotation = new Quaternion()
   const expression = [1, 1, 0, 0, 0]
+  const blend = expressionFilter()
+  let rear = 0,
+    previousTurn = 0,
+    velocity = 0
   let seen = false,
     last = 0,
     lost = null,
@@ -134,9 +139,11 @@ export function motion() {
   }
   function update(face, time) {
     const dt = clamp(time - last, 1, 100)
+    const step = Math.min(dt, 50)
     last = time
     const head = outline && time - outline.time < 650 ? outline : null
     if (face) {
+      blend.update(face.shapes, dt)
       const target = new Quaternion().fromArray(face.rotation)
       const goal = new Vector3(face.x, face.y, face.radius)
       const k = !seen
@@ -150,10 +157,16 @@ export function motion() {
       center.lerp(goal, k)
       // Limit the re-entry speed when reacquiring a face from a rear view.
       const distance = rotation.angleTo(target)
-      const speedLimit = (dt * 0.012) / Math.max(distance, 0.0001)
+      const speedLimit = (step * 0.0075) / Math.max(distance, 0.0001)
       rotation.slerp(target, !seen ? 1 : Math.min(k, 1 - Math.exp(-dt * 0.023), speedLimit))
       const angles = new Euler().setFromQuaternion(target, 'YXZ')
+      previousTurn = turn
       turn = angles.y
+      velocity =
+        lost === null && seen
+          ? 0.65 * velocity + 0.35 * clamp((turn - previousTurn) / dt, -0.005, 0.005)
+          : 0
+      rear = 0
       tilt = angles.x
       bank = angles.z
       if (Math.abs(turn) > 0.12) direction = Math.sign(turn)
@@ -174,25 +187,35 @@ export function motion() {
       seen = true
     }
     if (!seen) return
-    const back = head && head.visible < 0.14
+    // Ease from measured angular velocity toward a profile. A rear view
+    // needs sustained evidence, so a single low-confidence mask cannot flip yaw.
     const lookingUp = Math.abs(tilt) > 0.42 && Math.abs(tilt) > Math.abs(turn)
-    const t = clamp((time - lost - 45) / 420)
-    const ease = t * t * (3 - 2 * t)
-    const yaw = lookingUp
-      ? turn
-      : turn +
-        ease * ((back ? direction * 3.05 : Math.abs(turn) > 0.55 ? direction * 1.58 : turn) - turn)
+    const elapsed = time - lost
+    const evidence = head ? clamp((0.32 - head.visible) / 0.24) : rear
+    rear += (evidence - rear) * (1 - Math.exp(-step / (evidence > rear ? 190 : 320)))
+    const phase = clamp((elapsed - 30) / 660)
+    const ease = phase * phase * (3 - 2 * phase)
+    const projected = turn + velocity * 130 * (1 - Math.exp(-elapsed / 130))
+    const side = Math.abs(turn) > 0.48 ? direction * 1.6 : turn
+    const destination = side + (direction * 3.05 - side) * rear
+    const yaw = lookingUp ? turn : projected + (destination - projected) * ease
     const pitch = lookingUp
       ? tilt + ease * (Math.sign(tilt) * 1.43 - tilt)
-      : tilt * (1 - (back ? ease : 0))
-    if (head || time - lost < 550)
+      : tilt * (1 - rear * ease)
+    if (head || elapsed < 650) {
+      const target = new Quaternion().setFromEuler(new Euler(pitch, yaw, bank * (1 - ease), 'YXZ'))
       rotation.slerp(
-        new Quaternion().setFromEuler(new Euler(pitch, yaw, bank * (1 - ease), 'YXZ')),
-        1 - Math.exp(-dt * 0.015),
+        target,
+        Math.min(
+          1 - Math.exp(-step * 0.018),
+          (step * 0.0045) / Math.max(0.0001, rotation.angleTo(target)),
+        ),
       )
+    }
   }
   return {
     center,
+    blend,
     rotation,
     expression,
     body,

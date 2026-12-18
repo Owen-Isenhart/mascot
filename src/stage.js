@@ -71,6 +71,11 @@ export function stage(canvas) {
     fill: new T.Color(),
     expression: new T.Vector4(1, 1, 0, 0),
     gaze: 0,
+    brows: new T.Vector4(),
+    emotion: new T.Vector4(),
+    articulation: new T.Vector4(),
+    detail: vec(),
+    showBrows: true,
     features: true,
     cutout: false,
     editing: false,
@@ -155,8 +160,26 @@ export function stage(canvas) {
     for (const name of ['leftPin', 'rightPin', 'mouthPin']) u[name].value.fromArray(s[name])
     u.cutout.value = cutout
     u.features.value = !live || pose.features
-    if (tracked) u.expression.value.fromArray(pose.expression)
-    else u.expression.value.set(1, 1, 0, 0)
+    const c = pose.blend.values
+    u.showBrows.value = s.showBrows
+    if (tracked) {
+      u.expression.value.set(
+        Math.min(c.right.open, pose.expression[0] * 1.24),
+        Math.min(c.left.open, pose.expression[1] * 1.24),
+        Math.max(c.open, pose.expression[2] * 0.8),
+        c.stretch,
+      )
+      u.brows.value.set(c.right.inner, c.right.outer, c.left.inner, c.left.outer)
+      u.emotion.value.set(c.right.smile, c.left.smile, c.right.frown, c.left.frown)
+      u.articulation.value.set(c.round, c.shift, c.press, c.upper)
+      u.detail.value.set(c.gazeY, c.puff)
+    } else {
+      u.expression.value.set(1, 1, 0, 0)
+      u.brows.value.setScalar(0)
+      u.emotion.value.set(0.3, 0.3, 0, 0)
+      u.articulation.value.setScalar(0)
+      u.detail.value.setScalar(0)
+    }
     u.gaze.value = tracked ? pose.expression[4] : 0
     u.floating.value = s.floating || editing
     coat.group.visible = !u.floating.value
