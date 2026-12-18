@@ -20,6 +20,7 @@ export function stage(canvas,video){
  const debug=context.getExtension('WEBGL_debug_renderer_info')
  const software=debug&&/swiftshader|llvmpipe/i.test(context.getParameter(debug.UNMASKED_RENDERER_WEBGL))
  const w=software?640:W,h=software?360:H
+ const preview=software?new T.WebGLRenderTarget(W,H,{samples:4,depthTexture:new T.DepthTexture(W,H)}):null
  const surface=new T.WebGLRenderTarget(w,h,{samples:software?0:4,depthTexture:new T.DepthTexture(w,h),minFilter:T.LinearFilter})
  // Store display-referred shading for compositing with camera samples.
  const reduced=software?new T.WebGLRenderTarget(w,h,{depthBuffer:false}):null
@@ -69,6 +70,9 @@ export function stage(canvas,video){
  if(name==='picture'&&img){const ratio=img.width/img.height/A;u.pictureScale.value.set(Math.min(1,1/ratio),Math.min(1,ratio))}
  }
  function draw(s,live,editing,turn,stream){
+ const target=live&&!editing?surface:preview||surface
+ const low=target===surface&&reduced
+ u.surface.value=target.texture;u.depthMap.value=target.depthTexture
  if(live)feed.needsUpdate=true
  const tracked=!!(live&&!editing&&pose)
  const f=u.fit.value
@@ -85,10 +89,10 @@ export function stage(canvas,video){
  u.live.value=live&&!editing;u.tracked.value=tracked;u.floating.value=s.floating;u.editing.value=editing
  u.mirror.value=live&&!editing&&s.mirror;u.backdrop.value=s.backdrop;u.fill.value.set(s.color).convertLinearToSRGB()
  key.intensity=s.light
- gl.setRenderTarget(surface);gl.setClearColor(0,0);gl.clear()
+ gl.setRenderTarget(target);gl.setClearColor(0,0);gl.clear()
  if(tracked||!u.live.value)gl.render(scene,camera)
- gl.setRenderTarget(reduced||(stream?output:null));gl.render(quad,camera)
- if(reduced){
+ gl.setRenderTarget(low||(stream?output:null));gl.render(quad,camera)
+ if(low){
  copy.material.uniforms.tex.value=reduced.texture
  gl.setRenderTarget(stream?output:null);gl.render(copy,camera)
  copy.material.uniforms.tex.value=output.texture

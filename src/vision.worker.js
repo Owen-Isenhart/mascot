@@ -1,14 +1,16 @@
 import { FaceLandmarker, ImageSegmenter, FilesetResolver } from '@mediapipe/tasks-vision'
 let task,segment
-self.onmessage=async({data:{init,frame,time}})=>{
+self.onmessage=async({data:{init,frame,time,gpu}})=>{
  try{
  if(init){
  segment=init==='mask'
  const files=await FilesetResolver.forVisionTasks('/runtime')
  const model=segment?'selfie_multiclass_256x256.tflite':'face_landmarker.task'
- task=await (segment?ImageSegmenter:FaceLandmarker).createFromOptions(files,{
- baseOptions:{modelAssetPath:'/runtime/'+model}, runningMode:'VIDEO',
+ const create=delegate=>(segment?ImageSegmenter:FaceLandmarker).createFromOptions(files,{
+ baseOptions:{delegate,modelAssetPath:'/runtime/'+model}, runningMode:'VIDEO',
  ...(segment?{outputConfidenceMasks:true,outputCategoryMask:false}:{numFaces:1,outputFacialTransformationMatrixes:true})})
+ // GPU is especially valuable for the dense multi-class segmentation network.
+ task=segment&&gpu?await create('GPU').catch(()=>create('CPU')):await create('CPU')
  self.postMessage({ready:true})
  }else if(segment){
  // Background, hair, body skin, face skin, clothing, accessories.

@@ -17,6 +17,7 @@ const pending=source.cloneNode(),capture=pending.getContext('2d',{alpha:false})
 const view=stage(canvas,source),tracking=tracker(view,notify,()=>{
  ctx.drawImage(pending,0,0)
  dirty=true
+ if(document.hidden)render(performance.now())
 }),output=bridge(view,$('output'),notify)
 let live=false,editing=false,turn=0,dirty=true,current,frameId,captureTimer
 const defaults={leftPin:[-.3,-.03],rightPin:[.3,-.03],mouthPin:[0,.29],eyeSize:.255,mouthSize:.36,softness:.48,x:0,y:0,scale:1,joinStrength:.88,light:2.15,pitch:0,yaw:0,showEyes:true,showMouth:true}
@@ -151,13 +152,13 @@ $('plate').onclick=()=>{
  captureTimer=setInterval(()=>{
  if(--left){$('plate').textContent='Step out · '+left;return}
  clearInterval(captureTimer)
- const copy=document.createElement('canvas');copy.width=1280;copy.height=720;copy.getContext('2d').drawImage(source,0,0)
+ const copy=document.createElement('canvas');copy.width=1280;copy.height=720;cropCamera(copy.getContext('2d'))
  view.image('clean',copy);plate=true;$('plate').textContent='Retake empty room';notify('Room captured. You can step back in.')
  },1000)
 }
 const dialog=document.querySelector('dialog')
 async function devices(){
- const items=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput')
+ const items=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&!d.label.startsWith('Mascot'))
  const select=$('devices'),id=select.value
  select.replaceChildren(new Option('Default camera',''),...items.filter(d=>d.deviceId).map((d,i)=>new Option(d.label||'Camera '+(i+1),d.deviceId)))
  select.value=id
@@ -172,12 +173,21 @@ function stop(){
  video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null
  refresh()
 }
-function frame(now){
+function cropCamera(context){
+ const w=video.videoWidth,h=video.videoHeight,k=Math.max(1280/w,720/h)
+ context.drawImage(video,(1280-w*k)/2,(720-h*k)/2,w*k,h*k)
+}
+// Browsers may suspend animation callbacks when a video call has focus.
+setInterval(()=>{
+ if(document.hidden&&live&&tracking.ready()&&video.readyState>=2)submitFrame()
+},33)
+function frame(){
  if(!live)return
  frameId=video.requestVideoFrameCallback(frame)
- if(!tracking.ready())return
- const w=video.videoWidth,h=video.videoHeight,k=Math.max(1280/w,720/h)
- capture.drawImage(video,(1280-w*k)/2,(720-h*k)/2,w*k,h*k)
+ if(tracking.ready())submitFrame()
+}
+function submitFrame(){
+ cropCamera(capture)
  tracking.submit(pending,performance.now(),!s.floating||s.backdrop===0)
 
 }
@@ -187,6 +197,7 @@ async function start(){
  const id=$('devices').value
  video.srcObject=await navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false})
  video.srcObject.getVideoTracks()[0].onended=stop
+ if(video.srcObject.getVideoTracks()[0].label.startsWith('Mascot'))throw Error('Select a physical webcam in settings')
  await video.play();live=true;tracking.start();frame();refresh()
  }catch(e){stop();notify('Camera unavailable · '+e.message)}
  finally{$('start').disabled=false}
@@ -194,7 +205,7 @@ async function start(){
 $('start').onclick=()=>live?stop():start()
 $('output').onclick=()=>{if(!live)return notify('Start the camera before enabling virtual output.');output.toggle()}
 let count=0,last=0
-function tick(now){
+function render(now){
  if(dirty){
  const stream=live&&!editing&&output.ready(now)
  const active=view.draw(s,live,editing,turn,stream)
@@ -207,6 +218,6 @@ function tick(now){
  $('stats').textContent=live?(view.software?'360p software · ':'720p · ')+Math.round(count*1000/(now-last))+' fps · '+tracking.stats():'1280 × 720 · 30 fps target'
  count=0;last=now
  }
- requestAnimationFrame(tick)
 }
+function tick(now){render(now);requestAnimationFrame(tick)}
 requestAnimationFrame(tick)

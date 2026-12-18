@@ -80,3 +80,14 @@ select{width:100%;margin-bottom:10px}
 [hidden]{display:none!important}
 @media(max-width:960px){main{grid-template-columns:1fr;max-width:760px}aside{width:100%}.backgrounds{max-width:290px}.workspace{position:sticky;top:0;z-index:1;background:#141517;position:relative}}
 @media(max-width:600px){header{height:64px}.actions{gap:3px}#preview #start{bottom:3%;height:36px;font-size:12px}.overlay{inset:8px 8px auto}#snap,#home{bottom:6px}.library{margin:14px 0}.backgrounds button{width:31px}}
+@media(min-width:961px) and (max-height:830px){
+ header{height:64px}
+ main{margin:21px auto;max-width:calc((100vh - 283px)*1.78 + 350px)}
+ aside{padding:13px 20px}
+ aside section{margin-top:13px;padding:13px 0 2px}
+ .library{margin:16px 0 10px}
+ h3,.title{margin-bottom:8px}
+ label{min-height:32px}
+ input[type=range]{margin:3px 0 10px}
+ #models button{flex-basis:106px}
+}

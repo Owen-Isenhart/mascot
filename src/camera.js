@@ -17,7 +17,7 @@ export function tracker(view,notify,onFrame){
  }
  w.ready=true
  }
- w.postMessage({init})
+ w.postMessage({init,gpu:!view.software})
  }
  }
  function submit(source,time,mask){
@@ -46,7 +46,7 @@ export function bridge(view,button,notify){
  if(e.reason||e.code===1006)notify(e.reason||'Virtual camera disconnected')
  }
  }
- function ready(now){return socket?.readyState===1&&!waiting&&!reading&&now-last>=32}
+ function ready(now){return socket?.readyState===1&&!waiting&&!reading&&now-last>=24}
  async function send(now){
  last=now;reading=true
  const target=socket

@@ -62,10 +62,10 @@ void main(){
  if(!live||(tracked&&floating))bg*=1.-.17*shadow;
  if(live){
  vec3 raw=cameraAt(p);
- vec3 m=hasMask?maskAt(p):vec3(1.,0.,0.);
+ vec3 m=hasMask?maskAt(p):vec3(0.);
 
  if(floating||!tracked){
- if(backdrop==0&&hasPlate)bg=mix(raw,bg,smoothstep(.015,.32,m.r));
+ if(tracked&&backdrop==0&&hasPlate&&hasMask)bg=mix(raw,bg,smoothstep(.015,.32,m.r));
  }else{
  // Threshold body confidence after subtracting hair and face. This avoids
  // leaving an outline where the person and head mattes overlap.
@@ -79,12 +79,20 @@ void main(){
    // Approximate ambient occlusion from the actual silhouette above the neck.
    vec2 st=vec2(p.x,1.-p.y);
    float contact=0.;
+   vec3 bounce=vec3(0.);
    for(int i=1;i<=5;i++){
      float stepY=float(i)*.056*fit.z;
-     contact+=texture2D(surface,st+vec2(0.,stepY)).a*(6.-float(i))/15.;
+     vec4 tap=texture2D(surface,st+vec2(0.,stepY));
+     float weight=(6.-float(i))/15.;
+     contact+=tap.a*weight;
+     bounce+=tap.rgb*weight;
    }
    float center=1.-smoothstep(.32,.83,abs(rel.x));
-   bg*=1.-.48*joinStrength*contact*center*body*smoothstep(.43,.86,rel.y);
+   // Preserve high frequency neck detail while transferring reflected color
+   // from the overhanging mesh. Never darken the replacement backdrop.
+   float occlusion=joinStrength*contact*center*body*smoothstep(.43,.86,rel.y);
+   vec3 reflected=sqrt(max(vec3(0.),bounce/max(contact,.001)));
+   bg=bg*(1.-.47*occlusion)+reflected*occlusion*m.b*.21;
  }
  }
  }
@@ -109,7 +117,7 @@ void main(){
  (maskAt(p).b*2.+maskAt(p+delta).b+maskAt(p-delta).b+
  maskAt(p+vec2(-delta.x,delta.y)).b+maskAt(p+vec2(delta.x,-delta.y)).b)/6.):0.;
  float center=1.-smoothstep(.25,.57,abs(rel.x));
- float seam=center*joinStrength*smoothstep(.61,.96,rel.y);
+ float seam=center*joinStrength*smoothstep(.54,.95,rel.y+.12*rel.x*rel.x);
  vec3 neck=cameraAt(vec2(p.x,fit.y+1.01*fit.z));
  material=mix(material,neck,.35*seam*skin);
  alpha*=1.-skin*seam;
